@@ -12,7 +12,12 @@ export interface BackupFile {
 }
 
 export function createBackup(products: Product[], now: Date): BackupFile {
-  return { app: BACKUP_APP, schemaVersion: BACKUP_VERSION, exportedAt: now.toISOString(), products };
+  return {
+    app: BACKUP_APP,
+    schemaVersion: BACKUP_VERSION,
+    exportedAt: now.toISOString(),
+    products,
+  };
 }
 
 export interface ParsedBackup {
@@ -24,7 +29,8 @@ export interface ParsedBackup {
 export type ParseResult = { ok: true; value: ParsedBackup } | { ok: false; error: string };
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : v == null ? '' : String(v));
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
 
 function parseProduct(raw: unknown, nowIso: string): Product | string {
   if (!isRecord(raw)) return 'Not an object.';
@@ -32,7 +38,8 @@ function parseProduct(raw: unknown, nowIso: string): Product | string {
   if (!id) return 'Missing id.';
   if (id.length > 100) return 'Id is too long.';
   const status = raw.status;
-  if (status !== 'active' && status !== 'consumed' && status !== 'discarded') return 'Unknown status.';
+  if (status !== 'active' && status !== 'consumed' && status !== 'discarded')
+    return 'Unknown status.';
   const offsets = raw.reminderOffsets;
   if (!Array.isArray(offsets)) return 'Missing reminder days.';
 
@@ -57,7 +64,12 @@ function parseProduct(raw: unknown, nowIso: string): Product | string {
     ...result.value,
     id,
     status,
-    statusChangedAt: status === 'active' ? null : typeof raw.statusChangedAt === 'string' ? raw.statusChangedAt : nowIso,
+    statusChangedAt:
+      status === 'active'
+        ? null
+        : typeof raw.statusChangedAt === 'string'
+          ? raw.statusChangedAt
+          : nowIso,
     createdAt: ts(raw.createdAt),
     updatedAt: ts(raw.updatedAt),
   };
@@ -74,7 +86,10 @@ export function parseBackup(text: string, now: Date): ParseResult {
     return { ok: false, error: 'This file is not an ExpiryMate backup.' };
   }
   if (typeof data.schemaVersion !== 'number' || data.schemaVersion > BACKUP_VERSION) {
-    return { ok: false, error: 'This backup was made by a newer version of ExpiryMate. Update the app and try again.' };
+    return {
+      ok: false,
+      error: 'This backup was made by a newer version of ExpiryMate. Update the app and try again.',
+    };
   }
   if (!Array.isArray(data.products)) return { ok: false, error: 'The backup has no product list.' };
 
@@ -85,7 +100,8 @@ export function parseBackup(text: string, now: Date): ParseResult {
   data.products.forEach((raw, index) => {
     const parsed = parseProduct(raw, nowIso);
     if (typeof parsed === 'string') rejected.push({ index: index + 1, reason: parsed });
-    else if (seen.has(parsed.id)) rejected.push({ index: index + 1, reason: 'Duplicate id within the file.' });
+    else if (seen.has(parsed.id))
+      rejected.push({ index: index + 1, reason: 'Duplicate id within the file.' });
     else {
       seen.add(parsed.id);
       products.push(parsed);
@@ -108,8 +124,21 @@ export function planImport(existingIds: ReadonlySet<string>, incoming: Product[]
 }
 
 const CSV_COLUMNS = [
-  'id', 'name', 'category', 'brand', 'expiry_date', 'purchase_date', 'quantity', 'unit',
-  'storage_location', 'status', 'reminders_enabled', 'reminder_days_before', 'notes', 'created_at', 'updated_at',
+  'id',
+  'name',
+  'category',
+  'brand',
+  'expiry_date',
+  'purchase_date',
+  'quantity',
+  'unit',
+  'storage_location',
+  'status',
+  'reminders_enabled',
+  'reminder_days_before',
+  'notes',
+  'created_at',
+  'updated_at',
 ] as const;
 
 /** Text cells starting with a formula character are prefixed so spreadsheets don't execute them. */
@@ -123,10 +152,21 @@ export function csvCell(value: string | number | boolean | null, isText = false)
 export function toCsv(products: Product[]): string {
   const rows = products.map((p) =>
     [
-      csvCell(p.id), csvCell(p.name, true), csvCell(p.category), csvCell(p.brand, true), csvCell(p.expiryDate),
-      csvCell(p.purchaseDate), csvCell(p.quantity), csvCell(p.unit, true), csvCell(p.storageLocation, true),
-      csvCell(p.status), csvCell(p.remindersEnabled), csvCell(p.reminderOffsets.join(' ')), csvCell(p.notes, true),
-      csvCell(p.createdAt), csvCell(p.updatedAt),
+      csvCell(p.id),
+      csvCell(p.name, true),
+      csvCell(p.category),
+      csvCell(p.brand, true),
+      csvCell(p.expiryDate),
+      csvCell(p.purchaseDate),
+      csvCell(p.quantity),
+      csvCell(p.unit, true),
+      csvCell(p.storageLocation, true),
+      csvCell(p.status),
+      csvCell(p.remindersEnabled),
+      csvCell(p.reminderOffsets.join(' ')),
+      csvCell(p.notes, true),
+      csvCell(p.createdAt),
+      csvCell(p.updatedAt),
     ].join(','),
   );
   return [CSV_COLUMNS.join(','), ...rows].join('\r\n') + '\r\n';

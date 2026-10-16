@@ -2,9 +2,19 @@ import { consumeQuantity, canTransition, setQuantity } from '../lifecycle';
 import { validateDraft, type ProductDraft, parseNumber } from '../validation';
 
 const draft = (o: Partial<ProductDraft> = {}): ProductDraft => ({
-  name: 'Milk', category: 'food', brand: '', expiryDate: '2026-10-20', purchaseDate: '', quantity: '',
-  unit: '', lowStockThreshold: '', storageLocation: '', notes: '', remindersEnabled: true,
-  reminderOffsets: [0, 7, 3], ...o,
+  name: 'Milk',
+  category: 'food',
+  brand: '',
+  expiryDate: '2026-10-20',
+  purchaseDate: '',
+  quantity: '',
+  unit: '',
+  lowStockThreshold: '',
+  storageLocation: '',
+  notes: '',
+  remindersEnabled: true,
+  reminderOffsets: [0, 7, 3],
+  ...o,
 });
 
 describe('validateDraft', () => {
@@ -61,7 +71,11 @@ describe('lifecycle and quantity', () => {
 
   it('supports partial consumption and detects depletion', () => {
     expect(consumeQuantity({ quantity: 5 }, 2)).toEqual({ ok: true, quantity: 3, depleted: false });
-    expect(consumeQuantity({ quantity: 0.3 }, 0.1)).toEqual({ ok: true, quantity: 0.2, depleted: false });
+    expect(consumeQuantity({ quantity: 0.3 }, 0.1)).toEqual({
+      ok: true,
+      quantity: 0.2,
+      depleted: false,
+    });
     expect(consumeQuantity({ quantity: 2 }, 2)).toEqual({ ok: true, quantity: 0, depleted: true });
   });
 

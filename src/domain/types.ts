@@ -14,7 +14,17 @@ export function categoryLabel(key: string): string {
   return CATEGORIES.find((c) => c.key === key)?.label ?? 'Other';
 }
 
-export const UNITS = ['pieces', 'packets', 'bottles', 'boxes', 'tablets', 'g', 'kg', 'ml', 'l'] as const;
+export const UNITS = [
+  'pieces',
+  'packets',
+  'bottles',
+  'boxes',
+  'tablets',
+  'g',
+  'kg',
+  'ml',
+  'l',
+] as const;
 
 export const STORAGE_LOCATIONS = [
   'Refrigerator',

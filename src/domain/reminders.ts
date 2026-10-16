@@ -54,7 +54,11 @@ function beforeContent(p: Product, offset: number): { title: string; body: strin
  * Computes every reminder that should exist right now. Pure: no I/O, depends only on its inputs.
  * Reminders whose time has already passed are skipped. Only the soonest MAX_SCHEDULED_REMINDERS are returned.
  */
-export function planReminders(products: Product[], settings: Settings, now: Date): PlannedReminder[] {
+export function planReminders(
+  products: Product[],
+  settings: Settings,
+  now: Date,
+): PlannedReminder[] {
   if (!settings.notificationsEnabled) return [];
   const planned: PlannedReminder[] = [];
 
@@ -73,14 +77,24 @@ export function planReminders(products: Product[], settings: Settings, now: Date
   for (const p of products) {
     if (p.status !== 'active' || !p.remindersEnabled) continue;
     for (const offset of new Set(p.reminderOffsets)) {
-      push(p, reminderId(p.id, 'before', offset), addDays(p.expiryDate, -offset), beforeContent(p, offset));
+      push(
+        p,
+        reminderId(p.id, 'before', offset),
+        addDays(p.expiryDate, -offset),
+        beforeContent(p, offset),
+      );
     }
     if (settings.overdueRepeat) {
       for (let n = 1; n <= OVERDUE_REPEAT_MAX; n++) {
-        push(p, reminderId(p.id, 'overdue', n), addDays(p.expiryDate, n * OVERDUE_REPEAT_INTERVAL_DAYS), {
-          title: `${p.name} has expired`,
-          body: `Expired on ${displayDate(p.expiryDate)}. Check it, then mark it as used or discarded.`,
-        });
+        push(
+          p,
+          reminderId(p.id, 'overdue', n),
+          addDays(p.expiryDate, n * OVERDUE_REPEAT_INTERVAL_DAYS),
+          {
+            title: `${p.name} has expired`,
+            body: `Expired on ${displayDate(p.expiryDate)}. Check it, then mark it as used or discarded.`,
+          },
+        );
       }
     }
   }

@@ -6,5 +6,6 @@ module.exports = defineConfig([
   expoConfig,
   prettier,
   { ignores: ['dist/*', '.expo/*', 'android/*', 'ios/*', 'coverage/*'] },
+  { files: ['src/test-utils/**'], rules: { '@typescript-eslint/no-require-imports': 'off' } },
   { rules: { 'no-console': ['error', { allow: ['warn', 'error'] }] } },
 ]);

@@ -64,7 +64,10 @@ export function isLowStock(
   return product.quantity <= threshold;
 }
 
-export function compareByUrgency(a: Pick<Product, 'expiryDate' | 'name'>, b: Pick<Product, 'expiryDate' | 'name'>) {
+export function compareByUrgency(
+  a: Pick<Product, 'expiryDate' | 'name'>,
+  b: Pick<Product, 'expiryDate' | 'name'>,
+) {
   if (a.expiryDate !== b.expiryDate) return a.expiryDate < b.expiryDate ? -1 : 1;
   return a.name.localeCompare(b.name);
 }

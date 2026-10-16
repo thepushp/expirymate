@@ -1,4 +1,11 @@
-import { addDays, daysBetween, displayDate, isValidDate, localDateOf, localDateTime } from '../dates';
+import {
+  addDays,
+  daysBetween,
+  displayDate,
+  isValidDate,
+  localDateOf,
+  localDateTime,
+} from '../dates';
 
 describe('dates', () => {
   it('validates calendar dates', () => {
@@ -40,7 +47,9 @@ describe('dates', () => {
     expect(localDateOf(new Date(2026, 11, 31, 23, 59))).toBe('2026-12-31');
     expect(localDateOf(new Date(2027, 0, 1, 0, 0))).toBe('2027-01-01');
     const d = localDateTime('2026-10-20', 9, 30);
-    expect([d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes()]).toEqual([2026, 9, 20, 9, 30]);
+    expect([d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes()]).toEqual([
+      2026, 9, 20, 9, 30,
+    ]);
   });
 
   it('formats for display', () => {

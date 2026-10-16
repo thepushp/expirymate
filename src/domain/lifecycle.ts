@@ -15,13 +15,17 @@ export function round3(n: number): number {
 }
 
 export type QuantityResult =
-  | { ok: true; quantity: number; depleted: boolean }
-  | { ok: false; error: string };
+  { ok: true; quantity: number; depleted: boolean } | { ok: false; error: string };
 
 /** Subtracts a consumed amount. Reaching exactly 0 means the batch is used up. */
-export function consumeQuantity(product: Pick<Product, 'quantity'>, amount: number): QuantityResult {
-  if (product.quantity === null) return { ok: false, error: 'This product has no quantity to adjust.' };
-  if (!Number.isFinite(amount) || amount <= 0) return { ok: false, error: 'Enter an amount greater than zero.' };
+export function consumeQuantity(
+  product: Pick<Product, 'quantity'>,
+  amount: number,
+): QuantityResult {
+  if (product.quantity === null)
+    return { ok: false, error: 'This product has no quantity to adjust.' };
+  if (!Number.isFinite(amount) || amount <= 0)
+    return { ok: false, error: 'Enter an amount greater than zero.' };
   if (amount > product.quantity) {
     return { ok: false, error: `You only have ${product.quantity} left.` };
   }
@@ -30,7 +34,8 @@ export function consumeQuantity(product: Pick<Product, 'quantity'>, amount: numb
 }
 
 export function setQuantity(value: number): QuantityResult {
-  if (!Number.isFinite(value) || value < 0) return { ok: false, error: 'Quantity cannot be negative.' };
+  if (!Number.isFinite(value) || value < 0)
+    return { ok: false, error: 'Quantity cannot be negative.' };
   if (value > MAX_QUANTITY) return { ok: false, error: 'That quantity is too large.' };
   const quantity = round3(value);
   return { ok: true, quantity, depleted: false };

@@ -3,7 +3,9 @@ import { createBackup, csvCell, parseBackup, planImport, toCsv } from '../import
 
 describe('backup round trip', () => {
   it('exports and re-imports identical products', () => {
-    const products = [makeProduct({ name: 'Aspirin', category: 'medicine', quantity: 10, unit: 'tablets' })];
+    const products = [
+      makeProduct({ name: 'Aspirin', category: 'medicine', quantity: 10, unit: 'tablets' }),
+    ];
     const result = parseBackup(JSON.stringify(createBackup(products, NOW)), NOW);
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -27,7 +29,13 @@ describe('parseBackup validation', () => {
   it('reports invalid rows without dropping valid ones', () => {
     const good = makeProduct({ id: 'good' });
     const r = parseBackup(
-      file([good, { ...good, id: 'bad', expiryDate: '2026-02-31' }, 'junk', { ...good, id: 'x', status: 'weird' }, good]),
+      file([
+        good,
+        { ...good, id: 'bad', expiryDate: '2026-02-31' },
+        'junk',
+        { ...good, id: 'x', status: 'weird' },
+        good,
+      ]),
       NOW,
     );
     expect(r.ok).toBe(true);

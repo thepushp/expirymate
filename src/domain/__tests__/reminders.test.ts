@@ -26,10 +26,18 @@ describe('planReminders', () => {
 
   it('is empty when globally disabled, per-product disabled, or not active', () => {
     const base = { expiryDate: '2027-01-01' };
-    expect(planReminders([makeProduct(base)], { ...settings, notificationsEnabled: false }, NOW)).toEqual([]);
-    expect(planReminders([makeProduct({ ...base, remindersEnabled: false })], settings, NOW)).toEqual([]);
-    expect(planReminders([makeProduct({ ...base, status: 'consumed' })], settings, NOW)).toEqual([]);
-    expect(planReminders([makeProduct({ ...base, status: 'discarded' })], settings, NOW)).toEqual([]);
+    expect(
+      planReminders([makeProduct(base)], { ...settings, notificationsEnabled: false }, NOW),
+    ).toEqual([]);
+    expect(
+      planReminders([makeProduct({ ...base, remindersEnabled: false })], settings, NOW),
+    ).toEqual([]);
+    expect(planReminders([makeProduct({ ...base, status: 'consumed' })], settings, NOW)).toEqual(
+      [],
+    );
+    expect(planReminders([makeProduct({ ...base, status: 'discarded' })], settings, NOW)).toEqual(
+      [],
+    );
   });
 
   it('uses per-product custom offsets', () => {
@@ -59,9 +67,21 @@ describe('planReminders', () => {
   });
 
   it('changes the fingerprint when the date or name changes', () => {
-    const a = planReminders([makeProduct({ id: 'f', name: 'A', expiryDate: '2026-12-01' })], settings, NOW);
-    const b = planReminders([makeProduct({ id: 'f', name: 'B', expiryDate: '2026-12-01' })], settings, NOW);
-    const c = planReminders([makeProduct({ id: 'f', name: 'A', expiryDate: '2026-12-02' })], settings, NOW);
+    const a = planReminders(
+      [makeProduct({ id: 'f', name: 'A', expiryDate: '2026-12-01' })],
+      settings,
+      NOW,
+    );
+    const b = planReminders(
+      [makeProduct({ id: 'f', name: 'B', expiryDate: '2026-12-01' })],
+      settings,
+      NOW,
+    );
+    const c = planReminders(
+      [makeProduct({ id: 'f', name: 'A', expiryDate: '2026-12-02' })],
+      settings,
+      NOW,
+    );
     expect(a[0].id).toBe(b[0].id);
     expect(a[0].fingerprint).not.toBe(b[0].fingerprint);
     expect(a[0].fingerprint).not.toBe(c[0].fingerprint);

@@ -1,15 +1,24 @@
 import { makeProduct, TODAY } from '@/test-utils/fixtures';
 import { getExpiryStatus, isLowStock, summarize } from '../status';
 
-const s = (expiryDate: string, extra = {}) => getExpiryStatus(makeProduct({ expiryDate, ...extra }), TODAY, 7);
+const s = (expiryDate: string, extra = {}) =>
+  getExpiryStatus(makeProduct({ expiryDate, ...extra }), TODAY, 7);
 
 describe('getExpiryStatus', () => {
   it('classifies by calendar day', () => {
     expect(s('2026-10-15').kind).toBe('expired');
     expect(s('2026-10-15').label).toBe('Expired yesterday');
     expect(s('2026-10-10').label).toBe('Expired 6 days ago');
-    expect(s('2026-10-16')).toMatchObject({ kind: 'today', label: 'Expires today', severity: 'danger' });
-    expect(s('2026-10-17')).toMatchObject({ kind: 'soon', label: 'Expires tomorrow', severity: 'warning' });
+    expect(s('2026-10-16')).toMatchObject({
+      kind: 'today',
+      label: 'Expires today',
+      severity: 'danger',
+    });
+    expect(s('2026-10-17')).toMatchObject({
+      kind: 'soon',
+      label: 'Expires tomorrow',
+      severity: 'warning',
+    });
     expect(s('2026-10-23')).toMatchObject({ kind: 'soon', daysUntil: 7 });
     expect(s('2026-10-24')).toMatchObject({ kind: 'safe', daysUntil: 8, severity: 'ok' });
   });
@@ -21,9 +30,15 @@ describe('getExpiryStatus', () => {
   });
 
   it('handles year-end and leap-day expiry', () => {
-    expect(getExpiryStatus(makeProduct({ expiryDate: '2027-01-01' }), '2026-12-31', 7).label).toBe('Expires tomorrow');
-    expect(getExpiryStatus(makeProduct({ expiryDate: '2028-02-29' }), '2028-02-28', 7).label).toBe('Expires tomorrow');
-    expect(getExpiryStatus(makeProduct({ expiryDate: '2027-02-28' }), '2027-03-01', 7).kind).toBe('expired');
+    expect(getExpiryStatus(makeProduct({ expiryDate: '2027-01-01' }), '2026-12-31', 7).label).toBe(
+      'Expires tomorrow',
+    );
+    expect(getExpiryStatus(makeProduct({ expiryDate: '2028-02-29' }), '2028-02-28', 7).label).toBe(
+      'Expires tomorrow',
+    );
+    expect(getExpiryStatus(makeProduct({ expiryDate: '2027-02-28' }), '2027-03-01', 7).kind).toBe(
+      'expired',
+    );
   });
 
   it('reports consumed and discarded regardless of date', () => {

@@ -26,8 +26,7 @@ export interface ProductDraft {
 }
 
 export type ValidationResult =
-  | { ok: true; value: ProductInput }
-  | { ok: false; errors: FieldErrors };
+  { ok: true; value: ProductInput } | { ok: false; errors: FieldErrors };
 
 const trimOrNull = (s: string): string | null => {
   const t = s.trim();
@@ -42,7 +41,8 @@ export function parseNumber(s: string): number | null {
 
 export function validateReminderOffsets(offsets: unknown): string | null {
   if (!Array.isArray(offsets)) return 'Reminder days must be a list of numbers.';
-  if (offsets.length > MAX_REMINDER_OFFSETS) return `Choose at most ${MAX_REMINDER_OFFSETS} reminders.`;
+  if (offsets.length > MAX_REMINDER_OFFSETS)
+    return `Choose at most ${MAX_REMINDER_OFFSETS} reminders.`;
   const seen = new Set<number>();
   for (const o of offsets) {
     if (!Number.isInteger(o) || o < 0 || o > MAX_REMINDER_DAYS) {
@@ -62,7 +62,8 @@ export function validateDraft(draft: ProductDraft): ValidationResult {
 
   if (!CATEGORY_KEYS.includes(draft.category)) errors.category = 'Choose a category.';
 
-  if (!draft.expiryDate) errors.expiryDate = 'Choose an expiry date. It is required in this version.';
+  if (!draft.expiryDate)
+    errors.expiryDate = 'Choose an expiry date. It is required in this version.';
   else if (!isValidDate(draft.expiryDate)) errors.expiryDate = 'That is not a valid date.';
 
   const purchaseDate = trimOrNull(draft.purchaseDate);
@@ -92,7 +93,8 @@ export function validateDraft(draft: ProductDraft): ValidationResult {
 
   const unit = trimOrNull(draft.unit);
   if (unit && unit.length > 20) errors.unit = 'Unit must be 20 characters or fewer.';
-  if (unit && quantity === null && !errors.quantity) errors.quantity = 'Enter a quantity for this unit.';
+  if (unit && quantity === null && !errors.quantity)
+    errors.quantity = 'Enter a quantity for this unit.';
 
   const brand = trimOrNull(draft.brand);
   if (brand && brand.length > 100) errors.brand = 'Brand must be 100 characters or fewer.';
