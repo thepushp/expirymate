@@ -1,6 +1,7 @@
 import React, { type ReactElement } from 'react';
 import { render } from '@testing-library/react-native';
 
+import type { Db } from '@/database/db';
 import { ProductRepository } from '@/database/repositories/productRepository';
 import { SettingsRepository } from '@/database/repositories/settingsRepository';
 import type { Product, Settings } from '@/domain/types';
@@ -29,6 +30,8 @@ interface Options {
   deviceLanguages?: string[];
   /** Fake product database behind the real cache + lookup service. */
   provider?: FakeProvider;
+  /** Reuse an existing database (to test persistence across "restarts"). */
+  db?: Db;
   /** Route params, e.g. { id } for the detail/edit screens. */
   params?: Record<string, string>;
 }
@@ -38,7 +41,7 @@ export async function renderApp(ui: ReactElement, opts: Options = {}) {
   resetRouter();
   cameraControl.reset();
   Object.assign(mockParams, opts.params);
-  const db = await createMigratedTestDb();
+  const db = opts.db ?? (await createMigratedTestDb());
   const productRepo = new ProductRepository(db);
   for (const p of opts.products ?? []) await productRepo.insert(p);
   if (opts.settings) await new SettingsRepository(db).update(opts.settings);

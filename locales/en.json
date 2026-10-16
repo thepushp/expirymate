@@ -1,0 +1,5 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "ExpiryMate uses the camera only to read product barcodes. Nothing is recorded or saved."
+  }
+}
