@@ -41,3 +41,10 @@ example
 # generated native folders
 /ios
 /android
+
+# keystores / signing material
+*.keystore
+credentials.json
+google-services.json
+GoogleService-Info.plist
+coverage/

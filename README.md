@@ -1,56 +1,144 @@
-# Welcome to your Expo app 👋
+# ExpiryMate
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Offline-first mobile app that tracks expiry dates of household products (food, medicines, personal care, cleaning,
+baby products) and reminds you before they expire. Built with Expo SDK 58, React Native, TypeScript (strict),
+SQLite and local notifications. No account, no backend, no paid services; data never leaves the phone.
 
-## Get started
+> Expiry dates are entered by you. ExpiryMate is a reminder aid and never states that a product is safe to use.
 
-1. Install dependencies
+Android is the primary target. The code is iOS-compatible, but iOS has **not** been built or run (see
+[Verification status](#verification-status)).
 
-   ```bash
-   npm install
-   ```
+## Features
 
-2. Start the app
+- **Home**: totals (active, expiring within the warning period, expired, low stock), upcoming list by urgency, first-run
+  empty state, add button, notification-permission prompt with explanation.
+- **Add / edit**: name, category, expiry date (required), purchase date, quantity + unit, storage location, brand, notes,
+  low-stock level, per-product reminders. Native date picker, inline validation, double-submit protection.
+- **Batches**: every row is one batch with its own expiry. "Save and add another batch" and "Add another batch" keep
+  batches separate.
+- **Status**: expired / expires today / expiring soon / safe for now / consumed / discarded, always shown as text + icon
+  - colour. Calendar-date arithmetic in the device's local timezone.
+- **Details**: mark consumed or discarded (reversible), partial consumption / exact quantity, edit, delete (confirmed).
+- **Inventory**: search name/brand, filter by category and status, sort (nearest expiry / name / recently added),
+  consumed and discarded history. **Expired** tab for triage.
+- **Reminders**: local notifications at 7 / 3 / 0 days before by default (configurable globally and per product,
+  reminder time of day, global and per-product off switch, optional limited post-expiry repeats).
+- **Settings**: reminders, warning period, low-stock level, theme (system/light/dark), JSON backup export, CSV export,
+  validated JSON import.
 
-   ```bash
-   npx expo start
-   ```
+## Getting started
 
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+Requirements: Node 22+, npm. For Android builds: JDK 17+ and the Android SDK (`ANDROID_HOME`).
 
 ```bash
-npm run reset-project
+npm install
+npm run check      # lint + prettier + typecheck + tests
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Run on an Android emulator/device (needs a native build; Expo Go is not used because the app uses native modules):
 
-### Other setup steps
+```bash
+npx expo run:android             # debug build + Metro dev server
+npx expo run:android --variant release --no-bundler   # standalone release build (JS bundled in)
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+### Running on a real phone
 
-## Learn more
+1. Enable Developer options and USB debugging on the phone, connect it, and confirm `adb devices` lists it.
+2. `npx expo run:android --variant release --no-bundler --device` and pick the phone, **or** install a built APK:
+   `adb install -r android/app/build/outputs/apk/release/app-release.apk`.
+3. Open the app, add a product expiring tomorrow and allow notifications when asked.
 
-To learn more about developing your project with Expo, look at the following resources:
+### Commands
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+| Task                           | Command             |
+| ------------------------------ | ------------------- |
+| Lint (ESLint + Prettier check) | `npm run lint`      |
+| Format                         | `npm run format`    |
+| Type check                     | `npm run typecheck` |
+| Tests                          | `npm test`          |
+| All checks                     | `npm run check`     |
+| Dependency health              | `npx expo-doctor`   |
 
-## Join the community
+Development only: Settings shows "Developer: load sample data" in debug builds (`__DEV__`).
 
-Join our community of developers creating universal apps.
+## Architecture
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```
+src/
+  app/                 Expo Router routes (thin re-exports) + root layout (opens DB, builds services)
+    (tabs)/            Home, Inventory, Expired, Settings
+    product/           [id] detail, form (add/edit/new batch)
+  domain/              Pure TypeScript: dates, status, validation, lifecycle/quantity, reminders planner,
+                       inventory filter, import/export. No I/O, fully unit tested.
+  database/            Db interface, expo-sqlite adapter, migrations, repositories, dev seed
+  services/            notifications (adapter + reconcile), files (picker/share)
+  features/            app (AppProvider state), dashboard, inventory, products, notifications, settings
+  components/          Reusable UI (Button, Card, Chip, DateField, StatusBadge, ProductCard, ...)
+  theme/               Palettes (WCAG-checked light/dark), spacing, typography, useTheme
+  test-utils/          Fixed clock fixtures, node:sqlite-backed test Db, fake notification/file services
+docs/                  PLAN.md (requirements, decisions), PROGRESS.md (status and test results)
+```
+
+Boundaries: UI → `AppProvider` (the only place that writes) → repositories (`Db`) and the notification reconciler.
+`AppProvider` takes injectable `services` (`db`, `notifications`, `files`, `now`), which is how tests run against
+real SQLite with a fake OS and a fixed clock.
+
+### Database
+
+SQLite via `expo-sqlite`, migrations tracked with `PRAGMA user_version` (`src/database/migrations`). Migration 1:
+
+```
+products(id PK, name, category, brand, expiry_date, purchase_date, quantity, unit, low_stock_threshold,
+         storage_location, notes, reminders_enabled, reminder_offsets (JSON), status active|consumed|discarded,
+         status_changed_at, created_at, updated_at)
+settings(key PK, value JSON)
+```
+
+Indexes: `expiry_date`, `status`, `(status, expiry_date)`, `name`. CHECK constraints enforce date format, non-blank name,
+non-negative quantity and valid status. **Calendar dates are `YYYY-MM-DD` strings** (no timezone); timestamps are ISO-8601
+UTC. Categories are text keys validated in code, so adding one needs no migration. An older app opening a newer
+database refuses to run rather than corrupting it.
+
+### Reminders
+
+`planReminders()` (pure) computes every reminder that should exist; `reconcileReminders()` makes the OS schedule match:
+it cancels stale/changed ones and schedules missing ones, using stable identifiers
+`em|<productId>|d<daysBefore>` / `em|<productId>|o<n>` plus a content fingerprint, so repeated runs change nothing. It
+runs after every data/settings change, on app start and when the app returns to the foreground, serialized so overlapping
+triggers cannot duplicate. Only the soonest 60 reminders are scheduled (iOS caps pending notifications at 64); opening
+the app refills the window. Without permission nothing is scheduled and the app works normally.
+
+## Platform notes and limitations
+
+- **Android**: the app does not request the exact-alarm permission, so delivery can be delayed by Doze and battery
+  optimisation, and some manufacturers restrict background delivery for rarely-used apps. Android 13+ shows a runtime
+  permission prompt; if denied the app offers a shortcut to system settings. Scheduled reminders survive reboots
+  (`RECEIVE_BOOT_COMPLETED`, added by `expo-notifications`).
+- **iOS**: max 64 pending local notifications (handled by the 60 cap); Focus modes / Notification Summary can delay or
+  silence them. Not built or tested here.
+- Reminders are only created for future times; adding a product on its expiry day after the reminder time shows it on the
+  Home/Expired screens but sends no notification.
+- No sync between devices; use JSON export/import to move data. Export uses the system share sheet to save the file.
+- Import is additive: existing products are never deleted, and same-id products are only replaced if you choose to.
+
+## Release
+
+- Identifiers: `app.expirymate.household` (Android package / iOS bundle id), version `1.0.0`, `versionCode` 1. Change
+  these in `app.json` before publishing under your own account.
+- **Local APK** (sideloading / testing): `npx expo prebuild --platform android`, then
+  `cd android && ./gradlew assembleRelease`. Output: `android/app/build/outputs/apk/release/app-release.apk`. Expo's
+  generated project signs release builds with the **debug keystore**, which is fine for testing but **not** acceptable
+  for Google Play.
+- **Play Store**: create your own upload keystore (keep it out of git; `*.keystore` is ignored), or use EAS Build
+  (`npx eas-cli build --platform android --profile production`, requires a free Expo account and `eas login`) and let EAS
+  manage credentials. You also need a Google Play developer account (one-time fee) to publish.
+- **iOS**: requires a Mac with Xcode and an Apple Developer account ($99/year) for device installs/TestFlight
+  (`npx expo run:ios` for the simulator). No iOS build was produced in this project.
+- The slow-network Gradle wrapper download may need `networkTimeout` raised in `android/gradle/wrapper/gradle-wrapper.properties`
+  (the `android/` folder is generated and git-ignored).
+
+## Verification status
+
+See [docs/PROGRESS.md](docs/PROGRESS.md) for exactly what was and was not verified, with test counts.

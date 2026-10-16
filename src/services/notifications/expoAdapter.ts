@@ -15,8 +15,11 @@ async function ensureChannel(): Promise<void> {
   });
 }
 
-function toState(status: string): PermissionState {
-  return status === 'granted' ? 'granted' : status === 'denied' ? 'denied' : 'undetermined';
+/** Android reports "denied" before the first prompt; if we can still ask, treat it as not yet requested. */
+function toState(r: { status: string; canAskAgain: boolean }): PermissionState {
+  if (r.status === 'granted') return 'granted';
+  if (r.status === 'denied' && !r.canAskAgain) return 'denied';
+  return 'undetermined';
 }
 
 export function configureForegroundNotifications(): void {
@@ -33,11 +36,11 @@ export function configureForegroundNotifications(): void {
 export function createExpoNotificationAdapter(): NotificationAdapter {
   return {
     async getPermission() {
-      return toState((await Notifications.getPermissionsAsync()).status);
+      return toState(await Notifications.getPermissionsAsync());
     },
     async requestPermission() {
       await ensureChannel(); // Android 13+ shows the prompt only once a channel exists.
-      return toState((await Notifications.requestPermissionsAsync()).status);
+      return toState(await Notifications.requestPermissionsAsync());
     },
     async getScheduled() {
       const all = await Notifications.getAllScheduledNotificationsAsync();
