@@ -13,6 +13,7 @@ const FIELDS = [
   'image_url',
   'quantity',
   'categories_tags',
+  'product_type',
 ].join(',');
 
 export interface OffClientOptions {
@@ -51,7 +52,7 @@ function parseFound(barcode: string, body: unknown): ProductMetadata | null {
     brand: firstBrand(p.brands),
     imageUrl: imageUrl && /^https:\/\//.test(imageUrl) ? imageUrl : null,
     packageSize: text(p.quantity),
-    category: mapOffCategory(tags),
+    category: mapOffCategory(tags, text(p.product_type)),
     categoryTags: tags.slice(0, 20),
   };
 }
@@ -70,7 +71,7 @@ export function createOpenFoodFactsClient(options: OffClientOptions): ProductPro
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const res = await fetchFn(`${BASE_URL}/${barcode}?fields=${FIELDS}`, {
+      const res = await fetchFn(`${BASE_URL}/${barcode}?product_type=all&fields=${FIELDS}`, {
         headers: { 'User-Agent': options.userAgent, Accept: 'application/json' },
         signal: controller.signal,
       });
@@ -86,6 +87,11 @@ export function createOpenFoodFactsClient(options: OffClientOptions): ProductPro
       }
       const resultId = (body as { result?: { id?: unknown } } | null)?.result?.id;
       if (resultId === 'product_not_found') return { status: 'not_found' };
+      if (
+        (body as { status?: unknown } | null)?.status === 'failure' &&
+        !(body as { product?: unknown }).product
+      )
+        return { status: 'error', reason: 'bad_response' };
       const product = parseFound(barcode, body);
       return product ? { status: 'found', product } : { status: 'error', reason: 'bad_response' };
     } catch (e) {

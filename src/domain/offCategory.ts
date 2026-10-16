@@ -22,7 +22,17 @@ const PERSONAL = [
   'en:toothpastes',
   'en:soaps',
 ];
-const MEDICINE = ['en:medicines', 'en:drugs', 'en:medicinal-products', 'en:pharmaceuticals'];
+const PET_FOOD = [
+  'en:pet-foods',
+  'en:dog-foods',
+  'en:cat-foods',
+  'en:foods-for-dogs',
+  'en:foods-for-cats',
+  'en:animal-feeds',
+  'en:pet-food',
+  'en:dog-food',
+  'en:cat-food',
+];
 const FOOD = [
   'en:foods',
   'en:beverages',
@@ -65,16 +75,29 @@ const FOOD = [
 ];
 
 /**
- * Conservative mapping from Open Food Facts category tags to an app category.
- * The most specific groups are checked first; anything unrecognised is "other".
+ * Conservative mapping from Open Food Facts category tags (and its coarse `product_type`) to an app category.
+ * The most specific groups are checked first; anything unrecognised is "other". Never returns "medicine":
+ * a barcode lookup must not decide that a product is a medicine.
  */
-export function mapOffCategory(tags: readonly string[] | null | undefined): CategoryKey {
+export function mapOffCategory(
+  tags: readonly string[] | null | undefined,
+  productType?: string | null,
+): CategoryKey {
   const set = new Set((tags ?? []).map((t) => t.toLowerCase()));
   const hit = (list: string[]) => list.some((t) => set.has(t));
   if (hit(BABY)) return 'baby';
-  if (hit(MEDICINE)) return 'medicine';
+  if (hit(PET_FOOD)) return 'pet_food';
   if (hit(CLEANING)) return 'cleaning';
   if (hit(PERSONAL)) return 'personal_care';
   if (hit(FOOD)) return 'food';
-  return 'other';
+  switch (productType) {
+    case 'petfood':
+      return 'pet_food';
+    case 'beauty':
+      return 'personal_care';
+    case 'food':
+      return 'food';
+    default:
+      return 'other';
+  }
 }

@@ -3,6 +3,7 @@ export const CATEGORIES = [
   { key: 'medicine', label: 'Medicines', icon: 'medkit-outline' },
   { key: 'personal_care', label: 'Personal care & cosmetics', icon: 'sparkles-outline' },
   { key: 'cleaning', label: 'Household cleaning', icon: 'water-outline' },
+  { key: 'pet_food', label: 'Pet food', icon: 'paw-outline' },
   { key: 'baby', label: 'Baby products', icon: 'happy-outline' },
   { key: 'other', label: 'Other', icon: 'cube-outline' },
 ] as const;

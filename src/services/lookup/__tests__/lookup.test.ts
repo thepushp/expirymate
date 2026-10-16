@@ -46,7 +46,9 @@ describe('Open Food Facts client', () => {
       },
     });
     const [url, init] = f.mock.calls[0];
-    expect(url).toMatch(`https://world.openfoodfacts.org/api/v3/product/${CODE}?fields=`);
+    expect(url).toMatch(
+      `https://world.openfoodfacts.org/api/v3/product/${CODE}?product_type=all&fields=`,
+    );
     expect(init.headers['User-Agent']).toBe('ExpiryMate/1.0 (test)');
   });
 
@@ -61,6 +63,26 @@ describe('Open Food Facts client', () => {
       status: 'found',
       product: { name: null, brand: null, imageUrl: null, packageSize: null, category: 'other' },
     });
+  });
+
+  it('maps non-food product types and tolerates a missing image', async () => {
+    const pet = {
+      product: { product_name: 'Kibble', product_type: 'petfood', categories_tags: [] },
+    };
+    expect(await client(jest.fn().mockResolvedValue(json(pet))).lookup(CODE)).toMatchObject({
+      status: 'found',
+      product: { name: 'Kibble', imageUrl: null, category: 'pet_food' },
+    });
+    const beauty = { product: { product_name: 'Shampoo', product_type: 'beauty' } };
+    expect(await client(jest.fn().mockResolvedValue(json(beauty))).lookup(CODE)).toMatchObject({
+      status: 'found',
+      product: { category: 'personal_care', categoryTags: [] },
+    });
+  });
+
+  it('treats a failure body without a product as a bad response, not a product', async () => {
+    const f = jest.fn().mockResolvedValue(json({ status: 'failure', result: { id: 'other' } }));
+    expect(await client(f).lookup(CODE)).toEqual({ status: 'error', reason: 'bad_response' });
   });
 
   it('reports not found for 404 and for product_not_found bodies, without retrying', async () => {

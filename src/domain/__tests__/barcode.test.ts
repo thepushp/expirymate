@@ -52,7 +52,12 @@ describe('mapOffCategory', () => {
     expect(mapOffCategory(['en:beverages', 'en:baby-foods'])).toBe('baby'); // most specific wins
     expect(mapOffCategory(['en:cleaning-products'])).toBe('cleaning');
     expect(mapOffCategory(['en:cosmetics'])).toBe('personal_care');
-    expect(mapOffCategory(['en:medicines'])).toBe('medicine');
+    expect(mapOffCategory(['en:dog-foods'])).toBe('pet_food');
+    expect(mapOffCategory([], 'petfood')).toBe('pet_food');
+    expect(mapOffCategory([], 'beauty')).toBe('personal_care');
+  });
+  it('never infers medicine from a lookup', () => {
+    expect(mapOffCategory(['en:medicines', 'en:drugs'], 'product')).toBe('other');
   });
   it('falls back to Other when unsure', () => {
     expect(mapOffCategory([])).toBe('other');
