@@ -1,13 +1,18 @@
-import React, { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import Constants from 'expo-constants';
+import { getLocales } from 'expo-localization';
 import { StatusBar } from 'expo-status-bar';
+import { I18nextProvider, useTranslation } from 'react-i18next';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { Button } from '@/components/Button';
-import { AppText } from '@/components/Text';
 import { openAppDatabase } from '@/database/expoDb';
+import { BarcodeCacheRepository } from '@/database/repositories/barcodeCacheRepository';
+import { createI18n, resolveLanguage } from '@/i18n';
+import { createOpenFoodFactsClient } from '@/services/lookup/openFoodFacts';
+import { createProductLookupService } from '@/services/lookup/productLookupService';
 import { AppProvider, useApp, type AppServices } from '@/features/app/AppProvider';
 import { useNotificationNavigation } from '@/features/notifications/useNotificationNavigation';
 import { createFileService } from '@/services/files';
@@ -22,10 +27,33 @@ void SplashScreen.preventAutoHideAsync();
 configureForegroundNotifications();
 
 const now = () => new Date();
+const deviceLanguages = () => getLocales().map((l) => l.languageCode ?? '');
+
+/** Open Food Facts asks every client to identify itself as "AppName/Version (contact)". */
+const USER_AGENT = `ExpiryMate/${Constants.expoConfig?.version ?? '1'} (${
+  (Constants.expoConfig?.extra as { openFoodFactsContact?: string } | undefined)
+    ?.openFoodFactsContact || 'contact not configured'
+})`;
+
+function createServices(db: Awaited<ReturnType<typeof openAppDatabase>>): AppServices {
+  return {
+    db,
+    notifications: createExpoNotificationAdapter(),
+    files: createFileService(),
+    lookup: createProductLookupService({
+      provider: createOpenFoodFactsClient({ userAgent: USER_AGENT }),
+      cache: new BarcodeCacheRepository(db),
+      now,
+    }),
+    now,
+    deviceLanguages,
+  };
+}
 
 function Shell() {
   const { colors, isDark } = useTheme();
   const { ready, loadError } = useApp();
+  const { t } = useTranslation(['products']);
   useNotificationNavigation(ready);
 
   useEffect(() => {
@@ -45,7 +73,7 @@ function Shell() {
     },
   };
 
-  if (loadError) return <StartupError message={loadError} />;
+  if (loadError) return <FatalError message={loadError} />;
   if (!ready) return null;
 
   return (
@@ -53,21 +81,38 @@ function Shell() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerTitleStyle: { fontWeight: '700' } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="product/[id]" options={{ title: 'Product' }} />
-        <Stack.Screen name="product/form" options={{ title: 'Product' }} />
+        <Stack.Screen name="product/[id]" options={{ title: t('products:screen.product') }} />
+        <Stack.Screen name="product/form" options={{ title: t('products:screen.product') }} />
       </Stack>
     </ThemeProvider>
   );
 }
 
-function StartupError({ message }: { message: string }) {
+/**
+ * Shown when the app cannot start. It renders outside AppProvider (no theme/settings yet), so it uses plain
+ * React Native components and the device language.
+ */
+function FatalError({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  const i18n = useMemo(() => createI18n(resolveLanguage(null, deviceLanguages())), []);
+  return (
+    <I18nextProvider i18n={i18n}>
+      <FatalErrorBody message={message} onRetry={onRetry} />
+    </I18nextProvider>
+  );
+}
+
+function FatalErrorBody({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  const { t } = useTranslation('common');
   return (
     <View style={styles.error}>
-      <AppText variant="heading">ExpiryMate could not start</AppText>
-      <AppText muted>{message}</AppText>
-      <AppText muted>
-        Your data has not been changed. Close and reopen the app to try again.
-      </AppText>
+      <Text style={styles.errorTitle}>{t('errors.startupTitle')}</Text>
+      <Text style={styles.errorText}>{message}</Text>
+      <Text style={styles.errorText}>{t('errors.startupDataSafe')}</Text>
+      {onRetry ? (
+        <Pressable accessibilityRole="button" onPress={onRetry} style={styles.errorButton}>
+          <Text style={styles.errorButtonText}>{t('errors.tryAgain')}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -83,18 +128,13 @@ export default function RootLayout() {
     openAppDatabase()
       .then((db) => {
         if (!cancelled) {
-          setServices({
-            db,
-            notifications: createExpoNotificationAdapter(),
-            files: createFileService(),
-            now,
-          });
+          setServices(createServices(db));
         }
       })
       .catch((e: unknown) => {
         console.error('Database failed to open', e);
         if (cancelled) return;
-        setError(e instanceof Error ? e.message : 'The database could not be opened.');
+        setError(e instanceof Error ? e.message : '');
         void SplashScreen.hideAsync();
       });
     return () => {
@@ -102,19 +142,15 @@ export default function RootLayout() {
     };
   }, [attempt]);
 
-  if (error) {
+  if (error !== null) {
     return (
-      <View style={styles.error}>
-        <AppText variant="heading">ExpiryMate could not start</AppText>
-        <AppText>{error}</AppText>
-        <Button
-          title="Try again"
-          onPress={() => {
-            setError(null);
-            setAttempt((a) => a + 1);
-          }}
-        />
-      </View>
+      <FatalError
+        message={error}
+        onRetry={() => {
+          setError(null);
+          setAttempt((a) => a + 1);
+        }}
+      />
     );
   }
   if (!services) return null;
@@ -129,5 +165,21 @@ export default function RootLayout() {
 }
 
 const styles = StyleSheet.create({
-  error: { flex: 1, justifyContent: 'center', padding: spacing.xl, gap: spacing.md },
+  error: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: spacing.xl,
+    gap: spacing.md,
+    backgroundColor: '#F5F7F4',
+  },
+  errorTitle: { fontSize: 20, fontWeight: '700', color: '#1B1F1D' },
+  errorText: { fontSize: 16, color: '#556059' },
+  errorButton: {
+    minHeight: 48,
+    borderRadius: 12,
+    backgroundColor: '#1F7A4D',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  errorButtonText: { color: '#FFFFFF', fontSize: 17, fontWeight: '600' },
 });

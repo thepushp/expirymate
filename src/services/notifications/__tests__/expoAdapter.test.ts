@@ -44,6 +44,7 @@ describe('expo notification adapter', () => {
       fireAt,
       productId: 'p',
       fingerprint: 'f',
+      channel: { name: 'n', description: 'd' },
     });
     expect(mocked.scheduleNotificationAsync).toHaveBeenCalledWith(
       expect.objectContaining({

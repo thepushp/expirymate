@@ -10,6 +10,10 @@ import { createFakeFiles } from './fakeFiles';
 import { createFakeNotifications } from './fakeNotifications';
 import { NOW } from './fixtures';
 import { mockParams, resetRouter } from './router';
+import { BarcodeCacheRepository } from '@/database/repositories/barcodeCacheRepository';
+import { createProductLookupService } from '@/services/lookup/productLookupService';
+import { cameraControl } from './camera';
+import { createFakeProvider, type FakeProvider } from './fakeProvider';
 import { createMigratedTestDb } from './testDb';
 
 function Gate({ children }: { children: React.ReactNode }) {
@@ -21,6 +25,10 @@ interface Options {
   settings?: Partial<Settings>;
   permission?: PermissionState;
   now?: Date;
+  /** Device language codes, most preferred first. */
+  deviceLanguages?: string[];
+  /** Fake product database behind the real cache + lookup service. */
+  provider?: FakeProvider;
   /** Route params, e.g. { id } for the detail/edit screens. */
   params?: Record<string, string>;
 }
@@ -28,6 +36,7 @@ interface Options {
 /** Renders a screen against a real SQLite database, fake OS notifications and a fixed clock. */
 export async function renderApp(ui: ReactElement, opts: Options = {}) {
   resetRouter();
+  cameraControl.reset();
   Object.assign(mockParams, opts.params);
   const db = await createMigratedTestDb();
   const productRepo = new ProductRepository(db);
@@ -36,11 +45,24 @@ export async function renderApp(ui: ReactElement, opts: Options = {}) {
   const notifications = createFakeNotifications(opts.permission ?? 'granted');
   const files = createFakeFiles();
   const nowDate = opts.now ?? NOW;
-  const services = { db, notifications, files, now: () => nowDate };
+  const provider = opts.provider ?? createFakeProvider();
+  const lookup = createProductLookupService({
+    provider,
+    cache: new BarcodeCacheRepository(db),
+    now: () => nowDate,
+  });
+  const services = {
+    db,
+    notifications,
+    files,
+    lookup,
+    now: () => nowDate,
+    deviceLanguages: () => opts.deviceLanguages ?? ['en'],
+  };
   const utils = await render(
     <AppProvider services={services}>
       <Gate>{ui}</Gate>
     </AppProvider>,
   );
-  return { ...utils, db, productRepo, notifications, files, services };
+  return { ...utils, db, productRepo, notifications, files, services, provider };
 }

@@ -7,7 +7,10 @@
     "icon": "./assets/images/icon.png",
     "scheme": "expirymate",
     "userInterfaceStyle": "automatic",
-    "platforms": ["android", "ios"],
+    "platforms": [
+      "android",
+      "ios"
+    ],
     "ios": {
       "bundleIdentifier": "app.expirymate.household",
       "supportsTablet": false,
@@ -49,7 +52,8 @@
       ],
       "expo-sharing",
       "expo-document-picker",
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "expo-localization"
     ],
     "experiments": {
       "typedRoutes": true,

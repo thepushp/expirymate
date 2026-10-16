@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { FlatList, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 
 import { Chip } from '@/components/Chip';
 import { EmptyState } from '@/components/EmptyState';
@@ -20,27 +21,13 @@ import { useApp } from '@/features/app/AppProvider';
 import { MIN_TOUCH, radius, spacing } from '@/theme';
 import { useTheme } from '@/theme/useTheme';
 
-const STATUS_OPTIONS: { key: StatusFilter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'expired', label: 'Expired' },
-  { key: 'today', label: 'Expires today' },
-  { key: 'soon', label: 'Expiring soon' },
-  { key: 'safe', label: 'Safe for now' },
-  { key: 'low', label: 'Low stock' },
-];
-const SORT_OPTIONS: { key: SortKey; label: string }[] = [
-  { key: 'expiry', label: 'Nearest expiry' },
-  { key: 'name', label: 'Name' },
-  { key: 'added', label: 'Recently added' },
-];
-const VIEW_OPTIONS: { key: InventoryQuery['lifecycle']; label: string }[] = [
-  { key: 'active', label: 'In stock' },
-  { key: 'consumed', label: 'Consumed' },
-  { key: 'discarded', label: 'Discarded' },
-];
+const STATUS_OPTIONS: StatusFilter[] = ['all', 'expired', 'today', 'soon', 'safe', 'low'];
+const SORT_OPTIONS: SortKey[] = ['expiry', 'name', 'added'];
+const VIEW_OPTIONS: InventoryQuery['lifecycle'][] = ['active', 'consumed', 'discarded'];
 
 export function Inventory() {
   const { colors } = useTheme();
+  const { t } = useTranslation(['inventory', 'common']);
   const { products, today, settings } = useApp();
   const params = useLocalSearchParams<{ status?: string; k?: string }>();
   const [query, setQuery] = useState<InventoryQuery>(DEFAULT_QUERY);
@@ -79,8 +66,8 @@ export function Inventory() {
         <Ionicons name="search" size={20} color={colors.textMuted} />
         <TextInput
           testID="search-input"
-          accessibilityLabel="Search by product name or brand"
-          placeholder="Search name or brand"
+          accessibilityLabel={t('inventory:searchLabel')}
+          placeholder={t('inventory:searchPlaceholder')}
           placeholderTextColor={colors.textMuted}
           value={query.text}
           onChangeText={(text) => patch({ text })}
@@ -90,56 +77,56 @@ export function Inventory() {
         />
       </View>
 
-      <ChipRow label="Show">
+      <ChipRow label={t('inventory:show')}>
         {VIEW_OPTIONS.map((o) => (
           <Chip
-            key={o.key}
-            label={o.label}
-            selected={query.lifecycle === o.key}
-            onPress={() => patch({ lifecycle: o.key })}
+            key={o}
+            label={t(`inventory:view.${o}`)}
+            selected={query.lifecycle === o}
+            onPress={() => patch({ lifecycle: o })}
           />
         ))}
       </ChipRow>
-      <ChipRow label="Category">
+      <ChipRow label={t('inventory:category')}>
         <Chip
-          label="All"
+          label={t('inventory:all')}
           selected={query.category === 'all'}
           onPress={() => patch({ category: 'all' })}
-          accessibilityLabel="All categories"
+          accessibilityLabel={t('inventory:allCategories')}
         />
         {CATEGORIES.map((c) => (
           <Chip
             key={c.key}
-            label={c.label}
+            label={t(`common:categories.${c.key}`)}
             selected={query.category === c.key}
             onPress={() => patch({ category: c.key })}
           />
         ))}
       </ChipRow>
       {isActiveView ? (
-        <ChipRow label="Status">
+        <ChipRow label={t('inventory:status')}>
           {STATUS_OPTIONS.map((o) => (
             <Chip
-              key={o.key}
-              label={o.label}
-              selected={query.status === o.key}
-              onPress={() => patch({ status: o.key })}
+              key={o}
+              label={t(`inventory:statusFilter.${o}`)}
+              selected={query.status === o}
+              onPress={() => patch({ status: o })}
             />
           ))}
         </ChipRow>
       ) : null}
-      <ChipRow label="Sort by">
+      <ChipRow label={t('inventory:sortBy')}>
         {SORT_OPTIONS.map((o) => (
           <Chip
-            key={o.key}
-            label={o.label}
-            selected={query.sort === o.key}
-            onPress={() => patch({ sort: o.key })}
+            key={o}
+            label={t(`inventory:sort.${o}`)}
+            selected={query.sort === o}
+            onPress={() => patch({ sort: o })}
           />
         ))}
       </ChipRow>
       <AppText variant="caption" muted accessibilityLiveRegion="polite">
-        {results.length} {results.length === 1 ? 'product' : 'products'}
+        {t('inventory:count', { count: results.length })}
       </AppText>
     </View>
   );
@@ -147,20 +134,20 @@ export function Inventory() {
   const empty = filtering ? (
     <EmptyState
       icon="search-outline"
-      title="No matches"
-      message="Try a different search or clear the filters."
+      title={t('inventory:empty.noMatchesTitle')}
+      message={t('inventory:empty.noMatchesMessage')}
     />
   ) : isActiveView ? (
     <EmptyState
       icon="basket-outline"
-      title="Your inventory is empty"
-      message="Products you add will appear here, ordered by expiry date."
+      title={t('inventory:empty.emptyTitle')}
+      message={t('inventory:empty.emptyMessage')}
     />
   ) : (
     <EmptyState
       icon="time-outline"
-      title={`Nothing ${query.lifecycle} yet`}
-      message="Products you mark as consumed or discarded are kept here as a history."
+      title={t(`inventory:empty.${query.lifecycle}Title`)}
+      message={t('inventory:empty.historyMessage')}
     />
   );
 

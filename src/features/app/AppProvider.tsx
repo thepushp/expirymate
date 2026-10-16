@@ -8,12 +8,15 @@ import React, {
   useState,
   type ReactNode,
 } from 'react';
+import { I18nextProvider } from 'react-i18next';
 import { AppState } from 'react-native';
 
 import type { Db } from '@/database/db';
 import { ProductRepository } from '@/database/repositories/productRepository';
 import { SettingsRepository } from '@/database/repositories/settingsRepository';
 import { localDateOf } from '@/domain/dates';
+import { msg, type Msg } from '@/domain/messages';
+import { createI18n, createTranslator, resolveLanguage } from '@/i18n';
 import {
   canTransition,
   consumeQuantity,
@@ -23,24 +26,33 @@ import { applyEdit, buildProduct } from '@/domain/products';
 import {
   DEFAULT_SETTINGS,
   type DateString,
+  type Language,
   type Lifecycle,
   type Product,
   type ProductInput,
   type Settings,
 } from '@/domain/types';
 import type { FileService } from '@/services/files';
+import type { ProductLookupService } from '@/services/lookup/productLookupService';
 import type { NotificationAdapter, PermissionState } from '@/services/notifications/adapter';
-import { createSerialRunner, reconcileReminders } from '@/services/notifications/reconcile';
+import {
+  channelFor,
+  createSerialRunner,
+  reconcileReminders,
+} from '@/services/notifications/reconcile';
 
 export interface AppServices {
   db: Db;
   notifications: NotificationAdapter;
   files: FileService;
+  lookup: ProductLookupService;
+  /** Device language codes in order of preference, e.g. ["hi", "en"]. */
+  deviceLanguages: () => string[];
   /** Injectable clock so tests are deterministic. */
   now: () => Date;
 }
 
-export type ActionResult = { ok: true } | { ok: false; error: string };
+export type ActionResult = { ok: true } | { ok: false; error: Msg };
 
 export interface AppContextValue {
   ready: boolean;
@@ -49,6 +61,8 @@ export interface AppContextValue {
   settings: Settings;
   today: DateString;
   permission: PermissionState;
+  /** The language currently shown: a saved choice, else the device language, else English. */
+  language: Language;
   services: AppServices;
   addProduct(input: ProductInput): Promise<Product>;
   updateProduct(id: string, input: ProductInput): Promise<ActionResult>;
@@ -84,6 +98,8 @@ export function AppProvider({
   children: ReactNode;
 }) {
   const { db, notifications, now } = services;
+  const i18n = useMemo(() => createI18n('en'), []);
+  const [language, setLanguage] = useState<Language>('en');
   const productRepo = useMemo(() => new ProductRepository(db), [db]);
   const settingsRepo = useMemo(() => new SettingsRepository(db), [db]);
   const runSerial = useMemo(() => createSerialRunner(), []);
@@ -103,21 +119,30 @@ export function AppProvider({
     (nextProducts: Product[], nextSettings: Settings) =>
       runSerial(async () => {
         try {
-          const result = await reconcileReminders(notifications, nextProducts, nextSettings, now());
+          const result = await reconcileReminders(
+            notifications,
+            nextProducts,
+            nextSettings,
+            now(),
+            createTranslator(i18n),
+          );
           setPermission(result.permission);
         } catch (e) {
           console.error('Reminder reconcile failed', e);
         }
       }),
-    [notifications, now, runSerial],
+    [notifications, now, runSerial, i18n],
   );
 
   const load = useCallback(async () => {
     const [p, s] = await Promise.all([productRepo.listAll(), settingsRepo.get()]);
+    const lang = resolveLanguage(s.language, services.deviceLanguages());
+    await i18n.changeLanguage(lang);
+    setLanguage(lang);
     setProducts(p);
     setSettings(s);
     return { p, s };
-  }, [productRepo, settingsRepo]);
+  }, [productRepo, settingsRepo, i18n, services]);
 
   const reloadAndSync = useCallback(async () => {
     const { p, s } = await load();
@@ -168,6 +193,7 @@ export function AppProvider({
       settings,
       today,
       permission,
+      language,
       services,
       async addProduct(input) {
         const product = buildProduct(input, now());
@@ -177,7 +203,7 @@ export function AppProvider({
       },
       async updateProduct(id, input) {
         const existing = await productRepo.getById(id);
-        if (!existing) return { ok: false, error: 'This product no longer exists.' };
+        if (!existing) return { ok: false, error: msg('common:errors.productMissing') };
         await productRepo.update(applyEdit(existing, input, now()));
         await reloadAndSync();
         return { ok: true };
@@ -188,9 +214,9 @@ export function AppProvider({
       },
       async setLifecycle(id, status) {
         const existing = await productRepo.getById(id);
-        if (!existing) return { ok: false, error: 'This product no longer exists.' };
+        if (!existing) return { ok: false, error: msg('common:errors.productMissing') };
         if (!canTransition(existing.status, status)) {
-          return { ok: false, error: `A ${existing.status} product cannot be marked ${status}.` };
+          return { ok: false, error: msg('common:errors.transitionBlocked') };
         }
         await productRepo.setStatus(id, status, now().toISOString());
         await reloadAndSync();
@@ -198,7 +224,7 @@ export function AppProvider({
       },
       async consumeAmount(id, amount) {
         const existing = await productRepo.getById(id);
-        if (!existing) return { ok: false, error: 'This product no longer exists.' };
+        if (!existing) return { ok: false, error: msg('common:errors.productMissing') };
         const result = consumeQuantity(existing, amount);
         if (!result.ok) return result;
         const iso = now().toISOString();
@@ -221,11 +247,14 @@ export function AppProvider({
       },
       async updateSettings(patch) {
         const next = await settingsRepo.update(patch);
+        const lang = resolveLanguage(next.language, services.deviceLanguages());
+        await i18n.changeLanguage(lang);
+        setLanguage(lang);
         setSettings(next);
         await syncReminders(latest.current.products, next);
       },
       async requestNotificationPermission() {
-        const result = await notifications.requestPermission();
+        const result = await notifications.requestPermission(channelFor(createTranslator(i18n)));
         setPermission(result);
         await syncReminders(latest.current.products, latest.current.settings);
         return result;
@@ -239,6 +268,8 @@ export function AppProvider({
       settings,
       today,
       permission,
+      language,
+      i18n,
       services,
       now,
       notifications,
@@ -249,5 +280,9 @@ export function AppProvider({
     ],
   );
 
-  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+  return (
+    <AppContext.Provider value={value}>
+      <I18nextProvider i18n={i18n}>{children}</I18nextProvider>
+    </AppContext.Provider>
+  );
 }

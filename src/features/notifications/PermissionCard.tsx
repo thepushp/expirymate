@@ -1,5 +1,6 @@
 import React from 'react';
 import { Linking } from 'react-native';
+import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
@@ -9,25 +10,27 @@ import { spacing } from '@/theme';
 
 /** Explains why notifications are needed and lets the user grant them. Hidden when not relevant. */
 export function PermissionCard() {
+  const { t } = useTranslation(['dashboard', 'common']);
   const { permission, settings, requestNotificationPermission } = useApp();
   if (!settings.notificationsEnabled || permission === 'granted') return null;
   const denied = permission === 'denied';
   return (
     <Card style={{ gap: spacing.sm }} testID="permission-card">
-      <AppText variant="subheading">Turn on expiry reminders</AppText>
+      <AppText variant="subheading">{t('dashboard:permission.title')}</AppText>
       <AppText muted>
-        {denied
-          ? 'Notifications are blocked for ExpiryMate, so you will not get reminders. You can allow them in your phone settings.'
-          : 'Allow notifications so ExpiryMate can remind you before products expire, even when the app is closed. Reminders are created on your phone and need no internet.'}
+        {denied ? t('dashboard:permission.blocked') : t('dashboard:permission.ask')}
       </AppText>
       {denied ? (
         <Button
-          title="Open phone settings"
+          title={t('common:actions.openSettings')}
           variant="secondary"
           onPress={() => void Linking.openSettings()}
         />
       ) : (
-        <Button title="Allow notifications" onPress={() => void requestNotificationPermission()} />
+        <Button
+          title={t('dashboard:permission.allow')}
+          onPress={() => void requestNotificationPermission()}
+        />
       )}
     </Card>
   );

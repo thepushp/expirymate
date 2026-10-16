@@ -2,6 +2,7 @@ import React from 'react';
 import type { ColorValue } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 
 import { summarize } from '@/domain/status';
 import { useApp } from '@/features/app/AppProvider';
@@ -23,6 +24,7 @@ const icon = (name: IconName, focused: IconName) =>
 
 export default function TabsLayout() {
   const { colors } = useTheme();
+  const { t } = useTranslation('common');
   const { products, today, settings } = useApp();
   const expired = summarize(products, today, settings.warningDays, settings.lowStockThreshold)
     .expired.length;
@@ -45,24 +47,25 @@ export default function TabsLayout() {
     >
       <Tabs.Screen
         name="index"
-        options={{ title: 'Home', tabBarIcon: icon('home-outline', 'home') }}
+        options={{ title: t('tabs.home'), tabBarIcon: icon('home-outline', 'home') }}
       />
       <Tabs.Screen
         name="inventory"
-        options={{ title: 'Inventory', tabBarIcon: icon('list-outline', 'list') }}
+        options={{ title: t('tabs.inventory'), tabBarIcon: icon('list-outline', 'list') }}
       />
       <Tabs.Screen
         name="expired"
         options={{
-          title: 'Expired',
+          title: t('tabs.expired'),
           tabBarIcon: icon('alert-circle-outline', 'alert-circle'),
           tabBarBadge: expired > 0 ? expired : undefined,
-          tabBarAccessibilityLabel: expired > 0 ? `Expired, ${expired} products` : 'Expired',
+          tabBarAccessibilityLabel:
+            expired > 0 ? t('expiredBadge', { count: expired }) : t('tabs.expired'),
         }}
       />
       <Tabs.Screen
         name="settings"
-        options={{ title: 'Settings', tabBarIcon: icon('settings-outline', 'settings') }}
+        options={{ title: t('tabs.settings'), tabBarIcon: icon('settings-outline', 'settings') }}
       />
     </Tabs>
   );

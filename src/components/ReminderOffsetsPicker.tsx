@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { MAX_REMINDER_DAYS, MAX_REMINDER_OFFSETS } from '@/domain/types';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { parseNumber } from '@/domain/validation';
 import { spacing } from '@/theme';
 import { Button } from './Button';
@@ -11,8 +13,8 @@ import { TextField } from './TextField';
 
 const PRESETS = [30, 14, 7, 3, 2, 1, 0];
 
-export function offsetLabel(n: number): string {
-  return n === 0 ? 'On expiry day' : n === 1 ? '1 day before' : `${n} days before`;
+export function offsetLabel(t: TFunction, n: number): string {
+  return n === 0 ? t('common:offsets.onDay') : t('common:offsets.before', { count: n });
 }
 
 interface Props {
@@ -22,6 +24,7 @@ interface Props {
 }
 
 export function ReminderOffsetsPicker({ value, onChange, error }: Props) {
+  const { t } = useTranslation('common');
   const [custom, setCustom] = useState('');
   const [customError, setCustomError] = useState<string | undefined>();
   const options = [...new Set([...PRESETS, ...value])].sort((a, b) => b - a);
@@ -29,7 +32,7 @@ export function ReminderOffsetsPicker({ value, onChange, error }: Props) {
   const toggle = (n: number) => {
     if (value.includes(n)) onChange(value.filter((x) => x !== n));
     else if (value.length >= MAX_REMINDER_OFFSETS)
-      setCustomError(`Choose at most ${MAX_REMINDER_OFFSETS} reminders.`);
+      setCustomError(t('validation.offsetsMax', { max: MAX_REMINDER_OFFSETS }));
     else {
       setCustomError(undefined);
       onChange([...value, n].sort((a, b) => b - a));
@@ -39,7 +42,7 @@ export function ReminderOffsetsPicker({ value, onChange, error }: Props) {
   const addCustom = () => {
     const n = parseNumber(custom);
     if (n === null || !Number.isInteger(n) || n > MAX_REMINDER_DAYS) {
-      setCustomError(`Enter a whole number of days from 0 to ${MAX_REMINDER_DAYS}.`);
+      setCustomError(t('offsets.customInvalid', { max: MAX_REMINDER_DAYS }));
       return;
     }
     setCustom('');
@@ -53,7 +56,7 @@ export function ReminderOffsetsPicker({ value, onChange, error }: Props) {
         {options.map((n) => (
           <Chip
             key={n}
-            label={offsetLabel(n)}
+            label={offsetLabel(t, n)}
             selected={value.includes(n)}
             onPress={() => toggle(n)}
           />
@@ -62,19 +65,19 @@ export function ReminderOffsetsPicker({ value, onChange, error }: Props) {
       <View style={styles.custom}>
         <View style={styles.flex}>
           <TextField
-            label="Other number of days before"
+            label={t('offsets.customLabel')}
             value={custom}
             onChangeText={setCustom}
             keyboardType="number-pad"
-            placeholder="e.g. 10"
+            placeholder={t('offsets.customPlaceholder')}
             error={customError}
           />
         </View>
         <Button
-          title="Add"
+          title={t('actions.add')}
           variant="secondary"
           onPress={addCustom}
-          accessibilityLabel="Add custom reminder day"
+          accessibilityLabel={t('offsets.addCustom')}
         />
       </View>
       {error ? (

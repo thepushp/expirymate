@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Alert, StyleSheet, Switch, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
@@ -13,6 +14,15 @@ import { TextField } from '@/components/TextField';
 import { CATEGORIES, STORAGE_LOCATIONS, UNITS, type Product, type Settings } from '@/domain/types';
 import { validateDraft, type FieldErrors, type ProductDraft } from '@/domain/validation';
 import { useApp } from '@/features/app/AppProvider';
+import { ScannerModal, type ScanOutcome } from '@/features/scan/ScannerModal';
+import {
+  canonicalStorage,
+  canonicalUnit,
+  displayStorage,
+  displayUnit,
+  storageLabelKey,
+} from '@/i18n/labels';
+import { useFormat } from '@/i18n/useFormat';
 import { spacing } from '@/theme';
 import { useTheme } from '@/theme/useTheme';
 
@@ -22,6 +32,7 @@ function draftFrom(p: Product | undefined, settings: Settings, asNewBatch: boole
       name: '',
       category: '',
       brand: '',
+      barcode: '',
       expiryDate: '',
       purchaseDate: '',
       quantity: '',
@@ -37,6 +48,7 @@ function draftFrom(p: Product | undefined, settings: Settings, asNewBatch: boole
     name: p.name,
     category: p.category,
     brand: p.brand ?? '',
+    barcode: p.barcode ?? '',
     expiryDate: asNewBatch ? '' : p.expiryDate,
     purchaseDate: asNewBatch ? '' : (p.purchaseDate ?? ''),
     quantity: p.quantity !== null && !asNewBatch ? String(p.quantity) : '',
@@ -54,6 +66,8 @@ export function ProductForm() {
   const { id, copyFrom } = useLocalSearchParams<{ id?: string; copyFrom?: string }>();
   const app = useApp();
   const { colors } = useTheme();
+  const { t, i18n } = useTranslation(['products', 'common']);
+  const f = useFormat();
   const existing = id ? app.products.find((p) => p.id === id) : undefined;
   const template = copyFrom ? app.products.find((p) => p.id === copyFrom) : undefined;
   const editing = !!id;
@@ -64,14 +78,16 @@ export function ProductForm() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [saving, setSaving] = useState(false);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
+  const [scanOpen, setScanOpen] = useState(false);
+  const [scanMessage, setScanMessage] = useState<string | null>(null);
   const submitting = useRef(false);
 
   if (editing && !existing) {
     return (
       <Screen>
-        <AppText variant="heading">Product not found</AppText>
-        <AppText muted>It may have been deleted.</AppText>
-        <Button title="Go back" onPress={() => router.back()} />
+        <AppText variant="heading">{t('notFound.title')}</AppText>
+        <AppText muted>{t('notFound.message')}</AppText>
+        <Button title={t('common:actions.goBack')} onPress={() => router.back()} />
       </Screen>
     );
   }
@@ -82,6 +98,35 @@ export function ProductForm() {
     if (errors[key as keyof FieldErrors]) setErrors((e) => ({ ...e, [key]: undefined }));
   };
 
+  const err = (key: keyof FieldErrors) => (errors[key] ? f.msg(errors[key]) : undefined);
+
+  /** Fills only fields the user has not already filled in; never overwrites typed values. */
+  const applyScan = ({ barcode, product }: ScanOutcome) => {
+    const fillName = !!product?.name && draft.name.trim() === '';
+    const fillBrand = !!product?.brand && draft.brand.trim() === '';
+    const fillCategory = !!product && draft.category === '';
+    setDraft((d) => ({
+      ...d,
+      barcode,
+      name: fillName ? (product?.name ?? d.name) : d.name,
+      brand: fillBrand ? (product?.brand ?? d.brand) : d.brand,
+      category: fillCategory && product ? product.category : d.category,
+    }));
+    setErrors((e) => ({ ...e, name: undefined, category: undefined, barcode: undefined }));
+    setSavedMessage(null);
+    setScanOpen(false);
+    const filled = [
+      fillName && t('fields.name'),
+      fillBrand && t('fields.brand'),
+      fillCategory && t('fields.category'),
+    ].filter(Boolean);
+    setScanMessage(
+      filled.length > 0
+        ? t('form.scanFilled', { fields: filled.join(', ') })
+        : t('form.scanFilledNothing'),
+    );
+  };
+
   const promptForPermission = () => {
     if (
       app.permission !== 'undetermined' ||
@@ -89,14 +134,13 @@ export function ProductForm() {
       !draft.remindersEnabled
     )
       return;
-    Alert.alert(
-      'Get expiry reminders?',
-      'ExpiryMate can notify you before items expire. Reminders are created on your phone and work without internet. Nothing is sent anywhere.',
-      [
-        { text: 'Not now', style: 'cancel' },
-        { text: 'Allow notifications', onPress: () => void app.requestNotificationPermission() },
-      ],
-    );
+    Alert.alert(t('permissionPrompt.title'), t('permissionPrompt.message'), [
+      { text: t('permissionPrompt.notNow'), style: 'cancel' },
+      {
+        text: t('permissionPrompt.allow'),
+        onPress: () => void app.requestNotificationPermission(),
+      },
+    ]);
   };
 
   const submit = async (another: boolean) => {
@@ -112,7 +156,7 @@ export function ProductForm() {
       if (editing && existing) {
         const r = await app.updateProduct(existing.id, result.value);
         if (!r.ok) {
-          Alert.alert('Could not save', r.error);
+          Alert.alert(t('form.saveFailedTitle'), f.msg(r.error));
           return;
         }
         router.back();
@@ -121,7 +165,7 @@ export function ProductForm() {
         if (another) {
           setDraft((d) => ({ ...d, expiryDate: '', purchaseDate: '', quantity: '', notes: '' }));
           setErrors({});
-          setSavedMessage(`Saved "${result.value.name}". Enter the next batch below.`);
+          setSavedMessage(t('form.saved', { name: result.value.name }));
         } else {
           router.back();
           promptForPermission();
@@ -129,10 +173,7 @@ export function ProductForm() {
       }
     } catch (e) {
       console.error('Save failed', e);
-      Alert.alert(
-        'Could not save',
-        'Something went wrong while saving. Your entries are still on screen; please try again.',
-      );
+      Alert.alert(t('form.saveFailedTitle'), t('form.saveFailedMessage'));
     } finally {
       submitting.current = false;
       setSaving(false);
@@ -141,36 +182,65 @@ export function ProductForm() {
 
   return (
     <Screen>
-      <Stack.Screen options={{ title: editing ? 'Edit product' : 'Add product' }} />
+      <Stack.Screen options={{ title: editing ? t('screen.edit') : t('screen.add') }} />
       {savedMessage ? (
         <Card accessibilityLiveRegion="polite">
           <AppText>{savedMessage}</AppText>
         </Card>
       ) : null}
       {template && !existing ? (
-        <AppText muted>
-          Adding another batch of {template.name}. Each batch keeps its own expiry date.
-        </AppText>
+        <AppText muted>{t('form.newBatch', { name: template.name })}</AppText>
+      ) : null}
+
+      {!editing ? (
+        <View style={styles.group}>
+          <Button
+            testID="scan-barcode"
+            title={t('form.scan')}
+            icon="barcode-outline"
+            variant="secondary"
+            onPress={() => setScanOpen(true)}
+          />
+          {scanMessage ? (
+            <AppText variant="caption" muted accessibilityLiveRegion="polite" testID="scan-message">
+              {scanMessage}
+            </AppText>
+          ) : null}
+        </View>
+      ) : null}
+
+      {draft.barcode ? (
+        <Card style={styles.barcodeRow} testID="barcode-row">
+          <AppText style={styles.flex}>{t('form.barcodeValue', { code: draft.barcode })}</AppText>
+          <Button
+            title={t('form.removeBarcode')}
+            variant="ghost"
+            onPress={() => {
+              set('barcode', '');
+              setScanMessage(null);
+            }}
+          />
+        </Card>
       ) : null}
 
       <TextField
-        label="Product name"
+        label={t('form.name')}
         required
         value={draft.name}
-        onChangeText={(t) => set('name', t)}
-        error={errors.name}
-        placeholder="e.g. Whole milk"
+        onChangeText={(v) => set('name', v)}
+        error={err('name')}
+        placeholder={t('form.namePlaceholder')}
         returnKeyType="next"
         maxLength={100}
       />
 
       <View style={styles.group}>
-        <AppText variant="label">Category *</AppText>
+        <AppText variant="label">{t('form.category')} *</AppText>
         <View style={styles.chips}>
           {CATEGORIES.map((c) => (
             <Chip
               key={c.key}
-              label={c.label}
+              label={t(`common:categories.${c.key}`)}
               selected={draft.category === c.key}
               onPress={() => set('category', c.key)}
             />
@@ -178,47 +248,47 @@ export function ProductForm() {
         </View>
         {errors.category ? (
           <AppText variant="caption" accessibilityRole="alert" color={colors.danger}>
-            {errors.category}
+            {err('category')}
           </AppText>
         ) : null}
       </View>
 
       <DateField
         testID="expiry-date-field"
-        label="Expiry date"
+        label={t('form.expiry')}
         required
         value={draft.expiryDate}
         onChange={(v) => set('expiryDate', v)}
-        error={errors.expiryDate}
-        hint="Required in this version. Use the date printed on the package. This is a reminder aid, not a guarantee that a product is safe to use."
+        error={err('expiryDate')}
+        hint={t('form.expiryHint')}
       />
 
       <TextField
-        label="Brand"
+        label={t('form.brand')}
         value={draft.brand}
-        onChangeText={(t) => set('brand', t)}
-        error={errors.brand}
+        onChangeText={(v) => set('brand', v)}
+        error={err('brand')}
         maxLength={100}
       />
 
       <View style={styles.row}>
         <View style={styles.flex}>
           <TextField
-            label="Quantity"
+            label={t('form.quantity')}
             value={draft.quantity}
-            onChangeText={(t) => set('quantity', t)}
+            onChangeText={(v) => set('quantity', v)}
             keyboardType="decimal-pad"
-            error={errors.quantity}
-            placeholder="e.g. 2"
+            error={err('quantity')}
+            placeholder={t('form.quantityPlaceholder')}
           />
         </View>
         <View style={styles.flex}>
           <TextField
-            label="Unit"
-            value={draft.unit}
-            onChangeText={(t) => set('unit', t)}
-            error={errors.unit}
-            placeholder="e.g. packets"
+            label={t('form.unit')}
+            value={displayUnit(i18n, draft.unit)}
+            onChangeText={(v) => set('unit', canonicalUnit(v))}
+            error={err('unit')}
+            placeholder={t('form.unitPlaceholder')}
             maxLength={20}
           />
         </View>
@@ -227,7 +297,7 @@ export function ProductForm() {
         {UNITS.map((u) => (
           <Chip
             key={u}
-            label={u}
+            label={t(`common:units.${u}`)}
             selected={draft.unit === u}
             onPress={() => set('unit', draft.unit === u ? '' : u)}
           />
@@ -235,37 +305,37 @@ export function ProductForm() {
       </View>
       {draft.quantity.trim() !== '' ? (
         <TextField
-          label="Low-stock alert at or below"
+          label={t('form.lowStock')}
           value={draft.lowStockThreshold}
-          onChangeText={(t) => set('lowStockThreshold', t)}
+          onChangeText={(v) => set('lowStockThreshold', v)}
           keyboardType="decimal-pad"
-          error={errors.lowStockThreshold}
-          hint={`Optional. Leave empty to use the default (${app.settings.lowStockThreshold}).`}
+          error={err('lowStockThreshold')}
+          hint={t('form.lowStockHint', { value: f.number(app.settings.lowStockThreshold) })}
         />
       ) : null}
 
       <DateField
         testID="purchase-date-field"
-        label="Purchase date"
+        label={t('form.purchase')}
         value={draft.purchaseDate}
         onChange={(v) => set('purchaseDate', v)}
-        error={errors.purchaseDate}
+        error={err('purchaseDate')}
         clearable
       />
 
       <View style={styles.group}>
         <TextField
-          label="Storage location"
-          value={draft.storageLocation}
-          onChangeText={(t) => set('storageLocation', t)}
-          placeholder="e.g. Refrigerator"
+          label={t('form.storage')}
+          value={displayStorage(i18n, draft.storageLocation)}
+          onChangeText={(v) => set('storageLocation', canonicalStorage(v))}
+          placeholder={t('form.storagePlaceholder')}
           maxLength={60}
         />
         <View style={styles.chips}>
           {STORAGE_LOCATIONS.map((l) => (
             <Chip
               key={l}
-              label={l}
+              label={t(`common:storage.${storageLabelKey(l)}`)}
               selected={draft.storageLocation === l}
               onPress={() => set('storageLocation', draft.storageLocation === l ? '' : l)}
             />
@@ -274,26 +344,26 @@ export function ProductForm() {
       </View>
 
       <TextField
-        label="Notes"
+        label={t('form.notes')}
         value={draft.notes}
-        onChangeText={(t) => set('notes', t)}
+        onChangeText={(v) => set('notes', v)}
         multiline
-        error={errors.notes}
+        error={err('notes')}
         maxLength={1000}
       />
 
       <Card style={styles.group}>
         <View style={styles.switchRow}>
           <View style={styles.flex}>
-            <AppText variant="subheading">Remind me about this product</AppText>
+            <AppText variant="subheading">{t('form.remind')}</AppText>
             {!app.settings.notificationsEnabled ? (
               <AppText variant="caption" muted>
-                Reminders are turned off in Settings, so none will be sent for now.
+                {t('form.remindersOff')}
               </AppText>
             ) : null}
           </View>
           <Switch
-            accessibilityLabel="Remind me about this product"
+            accessibilityLabel={t('form.remind')}
             value={draft.remindersEnabled}
             onValueChange={(v) => set('remindersEnabled', v)}
           />
@@ -302,7 +372,7 @@ export function ProductForm() {
           <ReminderOffsetsPicker
             value={draft.reminderOffsets}
             onChange={(v) => set('reminderOffsets', v)}
-            error={errors.reminderOffsets}
+            error={err('reminderOffsets')}
           />
         ) : null}
       </Card>
@@ -310,20 +380,27 @@ export function ProductForm() {
       <View style={styles.group}>
         <Button
           testID="save-product"
-          title={editing ? 'Save changes' : 'Save product'}
+          title={editing ? t('form.saveChanges') : t('form.save')}
           onPress={() => void submit(false)}
           loading={saving}
         />
         {!editing ? (
           <Button
-            title="Save and add another batch"
+            title={t('form.saveAnother')}
             variant="secondary"
             onPress={() => void submit(true)}
             disabled={saving}
           />
         ) : null}
-        <Button title="Cancel" variant="ghost" onPress={() => router.back()} disabled={saving} />
+        <Button
+          title={t('common:actions.cancel')}
+          variant="ghost"
+          onPress={() => router.back()}
+          disabled={saving}
+        />
       </View>
+
+      <ScannerModal visible={scanOpen} onClose={() => setScanOpen(false)} onUse={applyScan} />
     </Screen>
   );
 }
@@ -334,4 +411,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: spacing.md },
   flex: { flex: 1 },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  barcodeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
 });

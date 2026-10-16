@@ -6,6 +6,7 @@ import type { DateString, Product, ProductInput } from '@/domain/types';
 export function sampleProducts(today: DateString, now: Date): Product[] {
   const base = {
     brand: null,
+    barcode: null,
     purchaseDate: null,
     quantity: null,
     unit: null,

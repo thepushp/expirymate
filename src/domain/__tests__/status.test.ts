@@ -1,26 +1,32 @@
 import { makeProduct, TODAY } from '@/test-utils/fixtures';
+import { testTranslator, text } from '@/test-utils/i18n';
 import { getExpiryStatus, isLowStock, summarize } from '../status';
 
 const s = (expiryDate: string, extra = {}) =>
   getExpiryStatus(makeProduct({ expiryDate, ...extra }), TODAY, 7);
 
+const label = (expiryDate: string, today = TODAY, extra = {}) =>
+  text(getExpiryStatus(makeProduct({ expiryDate, ...extra }), today, 7).label);
+
 describe('getExpiryStatus', () => {
   it('classifies by calendar day', () => {
     expect(s('2026-10-15').kind).toBe('expired');
-    expect(s('2026-10-15').label).toBe('Expired yesterday');
-    expect(s('2026-10-10').label).toBe('Expired 6 days ago');
-    expect(s('2026-10-16')).toMatchObject({
-      kind: 'today',
-      label: 'Expires today',
-      severity: 'danger',
-    });
-    expect(s('2026-10-17')).toMatchObject({
-      kind: 'soon',
-      label: 'Expires tomorrow',
-      severity: 'warning',
-    });
+    expect(label('2026-10-15')).toBe('Expired yesterday');
+    expect(label('2026-10-10')).toBe('Expired 6 days ago');
+    expect(s('2026-10-16')).toMatchObject({ kind: 'today', severity: 'danger' });
+    expect(label('2026-10-16')).toBe('Expires today');
+    expect(s('2026-10-17')).toMatchObject({ kind: 'soon', severity: 'warning' });
+    expect(label('2026-10-17')).toBe('Expires tomorrow');
     expect(s('2026-10-23')).toMatchObject({ kind: 'soon', daysUntil: 7 });
+    expect(label('2026-10-23')).toBe('Expires in 7 days');
     expect(s('2026-10-24')).toMatchObject({ kind: 'safe', daysUntil: 8, severity: 'ok' });
+    expect(label('2026-10-24')).toBe('Safe for now · 8 days left');
+  });
+
+  it('produces Hindi labels from the same status', () => {
+    const hi = testTranslator('hi');
+    const st = getExpiryStatus(makeProduct({ expiryDate: '2026-10-19' }), TODAY, 7);
+    expect(text(st.label, hi)).toBe('3 दिन में समाप्त होगा');
   });
 
   it('honours a custom warning period', () => {
@@ -30,12 +36,8 @@ describe('getExpiryStatus', () => {
   });
 
   it('handles year-end and leap-day expiry', () => {
-    expect(getExpiryStatus(makeProduct({ expiryDate: '2027-01-01' }), '2026-12-31', 7).label).toBe(
-      'Expires tomorrow',
-    );
-    expect(getExpiryStatus(makeProduct({ expiryDate: '2028-02-29' }), '2028-02-28', 7).label).toBe(
-      'Expires tomorrow',
-    );
+    expect(label('2027-01-01', '2026-12-31')).toBe('Expires tomorrow');
+    expect(label('2028-02-29', '2028-02-28')).toBe('Expires tomorrow');
     expect(getExpiryStatus(makeProduct({ expiryDate: '2027-02-28' }), '2027-03-01', 7).kind).toBe(
       'expired',
     );

@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { MIN_TOUCH, radius, spacing } from '@/theme';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/theme/useTheme';
 import { AppText } from './Text';
 
@@ -14,6 +15,7 @@ interface Props extends TextInputProps {
 
 export function TextField({ label, error, hint, required, style, multiline, ...rest }: Props) {
   const { colors } = useTheme();
+  const { t } = useTranslation('common');
   return (
     <View style={styles.wrap}>
       <AppText variant="label">
@@ -21,7 +23,7 @@ export function TextField({ label, error, hint, required, style, multiline, ...r
         {required ? ' *' : ''}
       </AppText>
       <TextInput
-        accessibilityLabel={required ? `${label}, required` : label}
+        accessibilityLabel={required ? t('common:field.required', { label }) : label}
         accessibilityHint={hint}
         placeholderTextColor={colors.textMuted}
         multiline={multiline}

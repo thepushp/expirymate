@@ -1,0 +1,97 @@
+{
+  "title": "Settings",
+  "reminders": {
+    "section": "Reminders",
+    "master": "Expiry reminders",
+    "masterHint": "Turn all reminders on or off.",
+    "permission": "Phone permission: {{state}}",
+    "state": {
+      "granted": "Allowed by your phone",
+      "denied": "Blocked in phone settings",
+      "undetermined": "Not requested yet"
+    },
+    "allow": "Allow notifications",
+    "defaultDays": "Default reminder days",
+    "defaultDaysHint": "Used for new products. Existing products keep their own reminders.",
+    "time": "Reminder time",
+    "changeTime": "Change reminder time",
+    "overdue": "Remind again after expiry",
+    "overdueHint": "Up to {{max}} extra reminders, {{days}} days apart. Off by default. Expired products always appear in the Expired tab.",
+    "note": "Reminders are scheduled on your phone. Android may delay them to save battery, and some phones restrict background alerts for apps you rarely open."
+  },
+  "stock": {
+    "section": "Expiry and stock",
+    "warning": "Warning period",
+    "warningValue_one": "{{count}} day before expiry counts as 'expiring soon'",
+    "warningValue_other": "{{count}} days before expiry counts as 'expiring soon'",
+    "low": "Low-stock level",
+    "lowValue": "{{value}} or fewer (default for products with a quantity)",
+    "increase": "Increase {{label}}",
+    "decrease": "Decrease {{label}}"
+  },
+  "appearance": {
+    "section": "Appearance",
+    "system": "Match phone",
+    "light": "Light",
+    "dark": "Dark"
+  },
+  "language": {
+    "section": "Language",
+    "hint": "Used for the app and for reminders. Your product names and notes are not translated.",
+    "select": "Language: {{name}}"
+  },
+  "data": {
+    "section": "Your data",
+    "explain": "Everything is stored only on this phone. There is no account and no automatic sync between devices. Export a backup to keep your data safe or move it to another phone.",
+    "exportJson": "Export backup (JSON)",
+    "exportCsv": "Export spreadsheet (CSV)",
+    "import": "Import backup (JSON)",
+    "importNote": "Importing only adds products. You will be asked before anything on this phone is replaced, and nothing is ever deleted.",
+    "sharingUnavailableTitle": "Sharing unavailable",
+    "sharingUnavailable": "This device cannot open the share sheet, so the file could not be saved.",
+    "exportFailedTitle": "Export failed",
+    "exportFailed": "The file could not be created. Check that your phone has free storage and try again."
+  },
+  "about": {
+    "section": "About",
+    "version": "ExpiryMate {{version}}",
+    "disclaimer": "Expiry dates are entered by you. ExpiryMate is a reminder aid and cannot tell you whether a product is safe to use. When in doubt, follow the packaging and throw it away.",
+    "dataCredit": "Barcode lookups use Open Food Facts (openfoodfacts.org), available under the Open Database License. Product images are CC BY-SA.",
+    "devSample": "Developer: load sample data"
+  },
+  "import": {
+    "cannotTitle": "Cannot import this file",
+    "nothingTitle": "Nothing to import",
+    "nothingMessage": "The file contains no valid products.{{note}}",
+    "ignoredNote_one": "\n\n{{count}} entry in the file had problems and will be ignored (e.g. #{{index}}: {{reason}})",
+    "ignoredNote_other": "\n\n{{count}} entries in the file had problems and will be ignored (e.g. #{{index}}: {{reason}})",
+    "confirmTitle": "Import backup?",
+    "confirmMessage_one": "Add {{count}} product from this file. Your current products stay as they are.{{note}}",
+    "confirmMessage_other": "Add {{count}} products from this file. Your current products stay as they are.{{note}}",
+    "confirm": "Import",
+    "existTitle": "Some products already exist",
+    "existMessage": "{{added}} in this file are new and {{dup}} already exist on this phone.\n\nReplacing overwrites those {{dup}} with the versions from the file.{{note}}",
+    "addNewOnly": "Add new only",
+    "replace": "Replace {{count}} existing",
+    "doneTitle": "Import complete",
+    "doneMessage": "Added {{added}}, replaced {{replaced}}, left {{skipped}} unchanged.",
+    "failedTitle": "Import failed",
+    "failedNoChange": "No changes were made. Your existing products are untouched.",
+    "failedRead": "The file could not be read. No changes were made.",
+    "error": {
+      "notJson": "This file is not valid JSON. Choose an ExpiryMate backup file.",
+      "notBackup": "This file is not an ExpiryMate backup.",
+      "newer": "This backup was made by a newer version of ExpiryMate. Update the app and try again.",
+      "noList": "The backup has no product list."
+    },
+    "reject": {
+      "notObject": "Not an object.",
+      "missingId": "Missing id.",
+      "idTooLong": "Id is too long.",
+      "unknownStatus": "Unknown status.",
+      "missingOffsets": "Missing reminder days.",
+      "invalid": "Invalid values.",
+      "duplicateId": "Duplicate id within the file."
+    }
+  }
+}

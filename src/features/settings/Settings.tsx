@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Linking, Platform, StyleSheet, Switch, View } from 'react-native';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import Constants from 'expo-constants';
+import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
@@ -14,9 +15,12 @@ import { localDateOf } from '@/domain/dates';
 import {
   OVERDUE_REPEAT_INTERVAL_DAYS,
   OVERDUE_REPEAT_MAX,
+  SUPPORTED_LANGUAGES,
   type ThemePreference,
 } from '@/domain/types';
 import { useApp } from '@/features/app/AppProvider';
+import { LANGUAGE_NAMES } from '@/i18n';
+import { useFormat } from '@/i18n/useFormat';
 import { spacing } from '@/theme';
 import { exportData, importData } from './dataTransfer';
 
@@ -35,30 +39,31 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function Stepper({
   label,
+  valueText,
   value,
   min,
   max,
   onChange,
-  suffix,
 }: {
   label: string;
+  valueText: string;
   value: number;
   min: number;
   max: number;
   onChange: (n: number) => void;
-  suffix: string;
 }) {
+  const { t } = useTranslation('settings');
   return (
     <View style={styles.stepper}>
       <View style={styles.flex}>
         <AppText variant="subheading">{label}</AppText>
         <AppText muted accessibilityLiveRegion="polite" testID={`${label}-value`}>
-          {value} {suffix}
+          {valueText}
         </AppText>
       </View>
       <Button
         title="−"
-        accessibilityLabel={`Decrease ${label}`}
+        accessibilityLabel={t('stock.decrease', { label })}
         variant="secondary"
         disabled={value <= min}
         onPress={() => onChange(value - 1)}
@@ -66,7 +71,7 @@ function Stepper({
       />
       <Button
         title="+"
-        accessibilityLabel={`Increase ${label}`}
+        accessibilityLabel={t('stock.increase', { label })}
         variant="secondary"
         disabled={value >= max}
         onPress={() => onChange(value + 1)}
@@ -79,6 +84,8 @@ function Stepper({
 export function Settings() {
   const app = useApp();
   const { settings } = app;
+  const { t } = useTranslation(['settings', 'common']);
+  const f = useFormat();
   const [showIosTime, setShowIosTime] = useState(false);
 
   const timeValue = new Date(2000, 0, 1, settings.reminderHour, settings.reminderMinute);
@@ -97,23 +104,17 @@ export function Settings() {
     } else setShowIosTime((v) => !v);
   };
 
-  const permissionText = {
-    granted: 'Allowed by your phone',
-    denied: 'Blocked in phone settings',
-    undetermined: 'Not requested yet',
-  }[app.permission];
-
   return (
     <Screen>
-      <Section title="Reminders">
+      <Section title={t('settings:reminders.section')}>
         <View style={styles.switchRow}>
           <View style={styles.flex}>
-            <AppText variant="subheading">Expiry reminders</AppText>
-            <AppText muted>Turn all reminders on or off.</AppText>
+            <AppText variant="subheading">{t('settings:reminders.master')}</AppText>
+            <AppText muted>{t('settings:reminders.masterHint')}</AppText>
           </View>
           <Switch
             testID="notifications-switch"
-            accessibilityLabel="Expiry reminders"
+            accessibilityLabel={t('settings:reminders.master')}
             value={settings.notificationsEnabled}
             onValueChange={(v) => void app.updateSettings({ notificationsEnabled: v })}
           />
@@ -121,25 +122,27 @@ export function Settings() {
         {settings.notificationsEnabled ? (
           <>
             <AppText muted testID="permission-status">
-              Phone permission: {permissionText}
+              {t('settings:reminders.permission', {
+                state: t(`settings:reminders.state.${app.permission}`),
+              })}
             </AppText>
             {app.permission === 'undetermined' ? (
               <Button
-                title="Allow notifications"
+                title={t('settings:reminders.allow')}
                 onPress={() => void app.requestNotificationPermission()}
               />
             ) : null}
             {app.permission === 'denied' ? (
               <Button
-                title="Open phone settings"
+                title={t('common:actions.openSettings')}
                 variant="secondary"
                 onPress={() => void Linking.openSettings()}
               />
             ) : null}
 
-            <AppText variant="subheading">Default reminder days</AppText>
+            <AppText variant="subheading">{t('settings:reminders.defaultDays')}</AppText>
             <AppText variant="caption" muted>
-              Used for new products. Existing products keep their own reminders.
+              {t('settings:reminders.defaultDaysHint')}
             </AppText>
             <ReminderOffsetsPicker
               value={settings.defaultReminderOffsets}
@@ -148,16 +151,16 @@ export function Settings() {
 
             <View style={styles.switchRow}>
               <View style={styles.flex}>
-                <AppText variant="subheading">Reminder time</AppText>
+                <AppText variant="subheading">{t('settings:reminders.time')}</AppText>
                 <AppText muted testID="reminder-time">
                   {pad(settings.reminderHour)}:{pad(settings.reminderMinute)}
                 </AppText>
               </View>
               <Button
-                title="Change"
+                title={t('common:actions.change')}
                 variant="secondary"
                 onPress={openTime}
-                accessibilityLabel="Change reminder time"
+                accessibilityLabel={t('settings:reminders.changeTime')}
               />
             </View>
             {Platform.OS === 'ios' && showIosTime ? (
@@ -171,15 +174,17 @@ export function Settings() {
 
             <View style={styles.switchRow}>
               <View style={styles.flex}>
-                <AppText variant="subheading">Remind again after expiry</AppText>
+                <AppText variant="subheading">{t('settings:reminders.overdue')}</AppText>
                 <AppText variant="caption" muted>
-                  Up to {OVERDUE_REPEAT_MAX} extra reminders, {OVERDUE_REPEAT_INTERVAL_DAYS} days
-                  apart. Off by default. Expired products always appear in the Expired tab.
+                  {t('settings:reminders.overdueHint', {
+                    max: OVERDUE_REPEAT_MAX,
+                    days: OVERDUE_REPEAT_INTERVAL_DAYS,
+                  })}
                 </AppText>
               </View>
               <Switch
                 testID="overdue-switch"
-                accessibilityLabel="Remind again after expiry"
+                accessibilityLabel={t('settings:reminders.overdue')}
                 value={settings.overdueRepeat}
                 onValueChange={(v) => void app.updateSettings({ overdueRepeat: v })}
               />
@@ -187,81 +192,96 @@ export function Settings() {
           </>
         ) : null}
         <AppText variant="caption" muted>
-          Reminders are scheduled on your phone. Android may delay them to save battery, and some
-          phones restrict background alerts for apps you rarely open.
+          {t('settings:reminders.note')}
         </AppText>
       </Section>
 
-      <Section title="Expiry and stock">
+      <Section title={t('settings:stock.section')}>
         <Stepper
-          label="Warning period"
+          label={t('settings:stock.warning')}
+          valueText={t('settings:stock.warningValue', { count: settings.warningDays })}
           value={settings.warningDays}
           min={1}
           max={60}
-          suffix="days before expiry counts as 'expiring soon'"
           onChange={(n) => void app.updateSettings({ warningDays: n })}
         />
         <Stepper
-          label="Low-stock level"
+          label={t('settings:stock.low')}
+          valueText={t('settings:stock.lowValue', { value: f.number(settings.lowStockThreshold) })}
           value={settings.lowStockThreshold}
           min={0}
           max={100}
-          suffix="or fewer (default for products with a quantity)"
           onChange={(n) => void app.updateSettings({ lowStockThreshold: n })}
         />
       </Section>
 
-      <Section title="Appearance">
+      <Section title={t('settings:language.section')}>
+        <AppText muted>{t('settings:language.hint')}</AppText>
         <View style={styles.chips}>
-          {(['system', 'light', 'dark'] as ThemePreference[]).map((t) => (
+          {SUPPORTED_LANGUAGES.map((code) => (
             <Chip
-              key={t}
-              label={t === 'system' ? 'Match phone' : t === 'light' ? 'Light' : 'Dark'}
-              selected={settings.theme === t}
-              onPress={() => void app.updateSettings({ theme: t })}
+              key={code}
+              testID={`language-${code}`}
+              label={LANGUAGE_NAMES[code]}
+              accessibilityLabel={t('settings:language.select', { name: LANGUAGE_NAMES[code] })}
+              selected={app.language === code}
+              onPress={() => void app.updateSettings({ language: code })}
             />
           ))}
         </View>
       </Section>
 
-      <Section title="Your data">
-        <AppText muted>
-          Everything is stored only on this phone. There is no account and no automatic sync between
-          devices. Export a backup to keep your data safe or move it to another phone.
-        </AppText>
+      <Section title={t('settings:appearance.section')}>
+        <View style={styles.chips}>
+          {(['system', 'light', 'dark'] as ThemePreference[]).map((theme) => (
+            <Chip
+              key={theme}
+              label={t(`settings:appearance.${theme}`)}
+              selected={settings.theme === theme}
+              onPress={() => void app.updateSettings({ theme })}
+            />
+          ))}
+        </View>
+      </Section>
+
+      <Section title={t('settings:data.section')}>
+        <AppText muted>{t('settings:data.explain')}</AppText>
         <Button
-          title="Export backup (JSON)"
+          title={t('settings:data.exportJson')}
           icon="download-outline"
           variant="secondary"
-          onPress={() => void exportData(app, 'json')}
+          onPress={() => void exportData(app, t, 'json')}
         />
         <Button
-          title="Export spreadsheet (CSV)"
+          title={t('settings:data.exportCsv')}
           icon="grid-outline"
           variant="secondary"
-          onPress={() => void exportData(app, 'csv')}
+          onPress={() => void exportData(app, t, 'csv')}
         />
         <Button
-          title="Import backup (JSON)"
+          title={t('settings:data.import')}
           icon="push-outline"
           variant="secondary"
-          onPress={() => void importData(app)}
+          onPress={() => void importData(app, t)}
         />
         <AppText variant="caption" muted>
-          Importing only adds products. You will be asked before anything on this phone is replaced,
-          and nothing is ever deleted.
+          {t('settings:data.importNote')}
         </AppText>
       </Section>
 
-      <Section title="About">
-        <AppText>ExpiryMate {Constants.expoConfig?.version ?? ''}</AppText>
+      <Section title={t('settings:about.section')}>
+        <AppText>
+          {t('settings:about.version', { version: Constants.expoConfig?.version ?? '' })}
+        </AppText>
         <AppText variant="caption" muted>
-          Expiry dates are entered by you. ExpiryMate is a reminder aid and cannot tell you whether
-          a product is safe to use. When in doubt, follow the packaging and throw it away.
+          {t('settings:about.disclaimer')}
+        </AppText>
+        <AppText variant="caption" muted>
+          {t('settings:about.dataCredit')}
         </AppText>
         {__DEV__ ? (
           <Button
-            title="Developer: load sample data"
+            title={t('settings:about.devSample')}
             variant="ghost"
             onPress={() =>
               void app.importProducts(

@@ -1,6 +1,14 @@
+import type { Translator } from '@/domain/messages';
 import { planReminders, REMINDER_ID_PREFIX } from '@/domain/reminders';
 import type { Product, Settings } from '@/domain/types';
-import type { NotificationAdapter, PermissionState } from './adapter';
+import type { ChannelInfo, NotificationAdapter, PermissionState } from './adapter';
+
+export function channelFor(tr: Translator): ChannelInfo {
+  return {
+    name: tr.t('notifications:channel.name'),
+    description: tr.t('notifications:channel.description'),
+  };
+}
 
 export interface ReconcileResult {
   permission: PermissionState;
@@ -18,9 +26,10 @@ export async function reconcileReminders(
   products: Product[],
   settings: Settings,
   now: Date,
+  tr: Translator,
 ): Promise<ReconcileResult> {
   const permission = await adapter.getPermission();
-  const desired = permission === 'granted' ? planReminders(products, settings, now) : [];
+  const desired = permission === 'granted' ? planReminders(products, settings, now, tr) : [];
   const desiredById = new Map(desired.map((r) => [r.id, r]));
 
   const existing = (await adapter.getScheduled()).filter((s) =>
@@ -47,6 +56,7 @@ export async function reconcileReminders(
       fireAt: r.fireAt,
       productId: r.productId,
       fingerprint: r.fingerprint,
+      channel: channelFor(tr),
     });
     scheduled++;
   }

@@ -2,11 +2,13 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 
-import { displayDate } from '@/domain/dates';
 import { getExpiryStatus } from '@/domain/status';
-import { CATEGORIES, categoryLabel, type Product } from '@/domain/types';
+import { CATEGORIES, type Product } from '@/domain/types';
 import { useApp } from '@/features/app/AppProvider';
+import { displayUnit } from '@/i18n/labels';
+import { useFormat } from '@/i18n/useFormat';
 import { radius, spacing } from '@/theme';
 import { useTheme } from '@/theme/useTheme';
 import { StatusBadge } from './StatusBadge';
@@ -15,13 +17,17 @@ import { AppText } from './Text';
 export function ProductCard({ product }: { product: Product }) {
   const { colors } = useTheme();
   const router = useRouter();
+  const { t, i18n } = useTranslation('products');
+  const f = useFormat();
   const { today, settings } = useApp();
   const status = getExpiryStatus(product, today, settings.warningDays);
+  const statusText = f.msg(status.label);
+  const dateText = f.date(product.expiryDate);
   const icon = (CATEGORIES.find((c) => c.key === product.category)?.icon ??
     'cube-outline') as keyof typeof Ionicons.glyphMap;
   const qty =
     product.quantity !== null
-      ? `${product.quantity}${product.unit ? ` ${product.unit}` : ''}`
+      ? `${f.number(product.quantity)}${product.unit ? ` ${displayUnit(i18n, product.unit)}` : ''}`
       : null;
   const accent = {
     danger: colors.danger,
@@ -34,7 +40,11 @@ export function ProductCard({ product }: { product: Product }) {
     <Pressable
       testID={`product-${product.id}`}
       accessibilityRole="button"
-      accessibilityLabel={`${product.name}. ${status.label}. Expiry date ${displayDate(product.expiryDate)}.${qty ? ` Quantity ${qty}.` : ''} Open details.`}
+      accessibilityLabel={
+        qty
+          ? t('card.a11yQty', { name: product.name, status: statusText, date: dateText, qty })
+          : t('card.a11y', { name: product.name, status: statusText, date: dateText })
+      }
       onPress={() => router.push({ pathname: '/product/[id]', params: { id: product.id } })}
       style={({ pressed }) => [
         styles.card,
@@ -54,10 +64,18 @@ export function ProductCard({ product }: { product: Product }) {
           {product.name}
         </AppText>
         <AppText variant="caption" muted numberOfLines={1}>
-          {[product.brand, categoryLabel(product.category), qty].filter(Boolean).join(' · ')}
+          {[
+            product.brand,
+            t(`common:categories.${product.category}`, {
+              defaultValue: t('common:categories.other'),
+            }),
+            qty,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </AppText>
         <AppText variant="caption" muted>
-          Expires {displayDate(product.expiryDate)}
+          {t('card.expires', { date: dateText })}
         </AppText>
         <StatusBadge status={status} />
       </View>

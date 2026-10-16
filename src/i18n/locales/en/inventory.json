@@ -1,0 +1,42 @@
+{
+  "title": "Inventory",
+  "searchPlaceholder": "Search name or brand",
+  "searchLabel": "Search by product name or brand",
+  "show": "Show",
+  "category": "Category",
+  "status": "Status",
+  "sortBy": "Sort by",
+  "allCategories": "All categories",
+  "all": "All",
+  "view": { "active": "In stock", "consumed": "Consumed", "discarded": "Discarded" },
+  "statusFilter": {
+    "all": "All",
+    "expired": "Expired",
+    "today": "Expires today",
+    "soon": "Expiring soon",
+    "safe": "Safe for now",
+    "low": "Low stock"
+  },
+  "sort": { "expiry": "Nearest expiry", "name": "Name", "added": "Recently added" },
+  "count_one": "{{count}} product",
+  "count_other": "{{count}} products",
+  "empty": {
+    "noMatchesTitle": "No matches",
+    "noMatchesMessage": "Try a different search or clear the filters.",
+    "emptyTitle": "Your inventory is empty",
+    "emptyMessage": "Products you add will appear here, ordered by expiry date.",
+    "consumedTitle": "Nothing consumed yet",
+    "discardedTitle": "Nothing discarded yet",
+    "historyMessage": "Products you mark as consumed or discarded are kept here as a history."
+  },
+  "expired": {
+    "title": "Expired",
+    "intro": "These products are past their expiry date. Check each one carefully; when in doubt, throw it away. ExpiryMate cannot tell whether a product is still safe.",
+    "discarded": "Discarded",
+    "usedIt": "Used it",
+    "markDiscarded": "Mark {{name}} as discarded",
+    "markConsumed": "Mark {{name}} as consumed",
+    "emptyTitle": "Nothing has expired",
+    "emptyMessage": "Expired products will show up here so you can review and clear them."
+  }
+}

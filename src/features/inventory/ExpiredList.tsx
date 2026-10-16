@@ -1,5 +1,6 @@
 import React from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
@@ -14,6 +15,7 @@ import { useTheme } from '@/theme/useTheme';
 
 export function ExpiredList() {
   const { colors } = useTheme();
+  const { t } = useTranslation('inventory');
   const { products, today, settings, setLifecycle } = useApp();
   const expired = summarize(
     products,
@@ -27,19 +29,19 @@ export function ExpiredList() {
       <ProductCard product={item} />
       <View style={styles.actions}>
         <Button
-          title="Discarded"
+          title={t('expired.discarded')}
           icon="trash-bin-outline"
           variant="secondary"
           style={styles.flex}
-          accessibilityLabel={`Mark ${item.name} as discarded`}
+          accessibilityLabel={t('expired.markDiscarded', { name: item.name })}
           onPress={() => void setLifecycle(item.id, 'discarded')}
         />
         <Button
-          title="Used it"
+          title={t('expired.usedIt')}
           icon="checkmark"
           variant="secondary"
           style={styles.flex}
-          accessibilityLabel={`Mark ${item.name} as consumed`}
+          accessibilityLabel={t('expired.markConsumed', { name: item.name })}
           onPress={() => void setLifecycle(item.id, 'consumed')}
         />
       </View>
@@ -56,16 +58,15 @@ export function ExpiredList() {
         ListHeaderComponent={
           expired.length > 0 ? (
             <AppText muted style={styles.intro}>
-              These products are past their expiry date. Check each one carefully; when in doubt,
-              throw it away. ExpiryMate cannot tell whether a product is still safe.
+              {t('expired.intro')}
             </AppText>
           ) : undefined
         }
         ListEmptyComponent={
           <EmptyState
             icon="shield-checkmark-outline"
-            title="Nothing has expired"
-            message="Expired products will show up here so you can review and clear them."
+            title={t('expired.emptyTitle')}
+            message={t('expired.emptyMessage')}
           />
         }
       />

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/Button';
 import { AppText } from '@/components/Text';
@@ -7,6 +8,8 @@ import { TextField } from '@/components/TextField';
 import { parseNumber } from '@/domain/validation';
 import type { Product } from '@/domain/types';
 import { useApp, type ActionResult } from '@/features/app/AppProvider';
+import { displayUnit } from '@/i18n/labels';
+import { useFormat } from '@/i18n/useFormat';
 import { radius, spacing } from '@/theme';
 import { useTheme } from '@/theme/useTheme';
 
@@ -21,21 +24,23 @@ export function QuantityDialog({
 }) {
   const { colors } = useTheme();
   const app = useApp();
+  const { t, i18n } = useTranslation(['products', 'common']);
+  const f = useFormat();
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
-  const unit = product.unit ? ` ${product.unit}` : '';
+  const amountText = `${f.number(product.quantity ?? 0)}${product.unit ? ` ${displayUnit(i18n, product.unit)}` : ''}`;
 
   const run = async (action: (n: number) => Promise<ActionResult>) => {
     const n = parseNumber(value);
     if (n === null) {
-      setError('Enter a number, for example 1 or 0.5.');
+      setError(t('common:validation.quantityNumber'));
       return;
     }
     setBusy(true);
     try {
       const r = await action(n);
-      if (!r.ok) setError(r.error);
+      if (!r.ok) setError(f.msg(r.error));
       else {
         setValue('');
         setError(undefined);
@@ -51,17 +56,14 @@ export function QuantityDialog({
       <Pressable
         style={[styles.backdrop, { backgroundColor: colors.overlay }]}
         onPress={onClose}
-        accessibilityLabel="Close"
+        accessibilityLabel={t('common:actions.close')}
       />
       <View style={styles.center} pointerEvents="box-none">
         <View style={[styles.sheet, { backgroundColor: colors.surface }]} accessibilityViewIsModal>
-          <AppText variant="heading">Adjust quantity</AppText>
-          <AppText muted>
-            Currently {product.quantity}
-            {unit}. Using all of it marks this batch as consumed.
-          </AppText>
+          <AppText variant="heading">{t('quantity.title')}</AppText>
+          <AppText muted>{t('quantity.current', { amount: amountText })}</AppText>
           <TextField
-            label="Amount"
+            label={t('quantity.amount')}
             value={value}
             onChangeText={(t) => {
               setValue(t);
@@ -72,17 +74,17 @@ export function QuantityDialog({
             autoFocus
           />
           <Button
-            title="Use this amount"
+            title={t('quantity.use')}
             onPress={() => void run((n) => app.consumeAmount(product.id, n))}
             loading={busy}
           />
           <Button
-            title="Set quantity to this amount"
+            title={t('quantity.set')}
             variant="secondary"
             onPress={() => void run((n) => app.setQuantity(product.id, n))}
             disabled={busy}
           />
-          <Button title="Cancel" variant="ghost" onPress={onClose} />
+          <Button title={t('quantity.cancel')} variant="ghost" onPress={onClose} />
         </View>
       </View>
     </Modal>

@@ -42,7 +42,7 @@ describe('parseBackup validation', () => {
     if (r.ok) {
       expect(r.value.products.map((p) => p.id)).toEqual(['good']);
       expect(r.value.rejected.map((x) => x.index)).toEqual([2, 3, 4, 5]);
-      expect(r.value.rejected[3].reason).toMatch(/Duplicate/);
+      expect(r.value.rejected[3].reason.key).toBe('settings:import.reject.duplicateId');
     }
   });
 

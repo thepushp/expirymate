@@ -1,0 +1,20 @@
+{
+  "channel": { "name": "Expiry reminders", "description": "Reminders before your products expire" },
+  "today": {
+    "title": "{{name}} expires today",
+    "body": "Expiry date: {{date}}. Check it and mark it as used or discarded."
+  },
+  "tomorrow": {
+    "title": "{{name}} expires tomorrow",
+    "body": "Expiry date: {{date}}. Plan to use it, or open the app to review it."
+  },
+  "soon": {
+    "title_one": "{{name}} expires in {{count}} day",
+    "title_other": "{{name}} expires in {{count}} days",
+    "body": "Expiry date: {{date}}. Plan to use it soon, or open the app to review it."
+  },
+  "overdue": {
+    "title": "{{name}} has expired",
+    "body": "Expired on {{date}}. Check it, then mark it as used or discarded."
+  }
+}

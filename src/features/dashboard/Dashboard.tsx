@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 
 import { AddProductFab } from '@/components/Fab';
 import { Card } from '@/components/Card';
@@ -28,6 +29,7 @@ function Tile({
   testID: string;
 }) {
   const { colors } = useTheme();
+  const { t } = useTranslation('dashboard');
   const map = {
     danger: [colors.danger, colors.dangerBg],
     warning: [colors.warning, colors.warningBg],
@@ -39,7 +41,7 @@ function Tile({
       testID={testID}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${label}: ${value}`}
+      accessibilityLabel={t('tiles.a11y', { label, value })}
       style={[styles.tile, { backgroundColor: map[1] }]}
     >
       <AppText variant="title" color={map[0]}>
@@ -54,6 +56,7 @@ function Tile({
 
 export function Dashboard() {
   const router = useRouter();
+  const { t } = useTranslation('dashboard');
   const { products, today, settings, ready } = useApp();
   const summary = summarize(products, today, settings.warningDays, settings.lowStockThreshold);
   const hasAny = products.some((p) => p.status === 'active');
@@ -69,9 +72,9 @@ export function Dashboard() {
           <Card>
             <EmptyState
               icon="basket-outline"
-              title="Nothing to track yet"
-              message="Add the products you have at home with their expiry dates. ExpiryMate will remind you before they expire so less goes to waste."
-              actionLabel="Add your first product"
+              title={t('empty.title')}
+              message={t('empty.message')}
+              actionLabel={t('empty.action')}
               onAction={() => router.push('/product/form')}
             />
           </Card>
@@ -80,7 +83,7 @@ export function Dashboard() {
             <View style={styles.tiles}>
               <Tile
                 testID="tile-active"
-                label="Active products"
+                label={t('tiles.active')}
                 value={summary.activeCount}
                 tone="neutral"
                 onPress={() =>
@@ -92,7 +95,7 @@ export function Dashboard() {
               />
               <Tile
                 testID="tile-soon"
-                label={`Expiring in ${settings.warningDays} days`}
+                label={t('tiles.soon', { count: settings.warningDays })}
                 value={summary.expiringSoon.length}
                 tone="warning"
                 onPress={() =>
@@ -104,14 +107,14 @@ export function Dashboard() {
               />
               <Tile
                 testID="tile-expired"
-                label="Expired"
+                label={t('tiles.expired')}
                 value={summary.expired.length}
                 tone="danger"
                 onPress={() => router.push('/expired')}
               />
               <Tile
                 testID="tile-low"
-                label="Low stock"
+                label={t('tiles.low')}
                 value={summary.lowStock.length}
                 tone="ok"
                 onPress={() =>
@@ -127,23 +130,23 @@ export function Dashboard() {
               <Pressable
                 onPress={() => router.push('/expired')}
                 accessibilityRole="button"
-                accessibilityLabel={`${summary.expired.length} expired products. Review them.`}
+                accessibilityLabel={t('expiredReviewA11y', { count: summary.expired.length })}
               >
                 <Card style={styles.alertRow}>
                   <AppText variant="subheading">
                     {summary.expired.length} expired{' '}
                     {summary.expired.length === 1 ? 'product' : 'products'} to review
                   </AppText>
-                  <AppText muted>Tap to check and discard or update them.</AppText>
+                  <AppText muted>{t('expiredReviewHint')}</AppText>
                 </Card>
               </Pressable>
             ) : null}
 
             <AppText variant="heading" accessibilityRole="header">
-              Coming up
+              {t('comingUp')}
             </AppText>
             {upcoming.length === 0 ? (
-              <AppText muted>No upcoming expiries.</AppText>
+              <AppText muted>{t('noUpcoming')}</AppText>
             ) : (
               <View style={styles.list}>
                 {upcoming.map((p) => (

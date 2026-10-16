@@ -1,3 +1,4 @@
+import { msg, type Msg } from './messages';
 import { CATEGORY_KEYS, type Product } from './types';
 import { validateDraft } from './validation';
 
@@ -23,30 +24,31 @@ export function createBackup(products: Product[], now: Date): BackupFile {
 export interface ParsedBackup {
   products: Product[];
   /** Human readable reasons for rows that could not be imported. */
-  rejected: { index: number; reason: string }[];
+  rejected: { index: number; reason: Msg }[];
 }
 
-export type ParseResult = { ok: true; value: ParsedBackup } | { ok: false; error: string };
+export type ParseResult = { ok: true; value: ParsedBackup } | { ok: false; error: Msg };
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : v == null ? '' : String(v));
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
-function parseProduct(raw: unknown, nowIso: string): Product | string {
-  if (!isRecord(raw)) return 'Not an object.';
+function parseProduct(raw: unknown, nowIso: string): Product | Msg {
+  if (!isRecord(raw)) return msg('settings:import.reject.notObject');
   const id = str(raw.id).trim();
-  if (!id) return 'Missing id.';
-  if (id.length > 100) return 'Id is too long.';
+  if (!id) return msg('settings:import.reject.missingId');
+  if (id.length > 100) return msg('settings:import.reject.idTooLong');
   const status = raw.status;
   if (status !== 'active' && status !== 'consumed' && status !== 'discarded')
-    return 'Unknown status.';
+    return msg('settings:import.reject.unknownStatus');
   const offsets = raw.reminderOffsets;
-  if (!Array.isArray(offsets)) return 'Missing reminder days.';
+  if (!Array.isArray(offsets)) return msg('settings:import.reject.missingOffsets');
 
   const result = validateDraft({
     name: str(raw.name),
     category: CATEGORY_KEYS.includes(str(raw.category)) ? str(raw.category) : 'other',
     brand: str(raw.brand),
+    barcode: str(raw.barcode),
     expiryDate: str(raw.expiryDate),
     purchaseDate: str(raw.purchaseDate),
     quantity: str(raw.quantity),
@@ -57,7 +59,7 @@ function parseProduct(raw: unknown, nowIso: string): Product | string {
     remindersEnabled: raw.remindersEnabled === true,
     reminderOffsets: offsets as number[],
   });
-  if (!result.ok) return Object.values(result.errors)[0] ?? 'Invalid values.';
+  if (!result.ok) return Object.values(result.errors)[0] ?? msg('settings:import.reject.invalid');
 
   const ts = (v: unknown) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : nowIso);
   return {
@@ -80,18 +82,19 @@ export function parseBackup(text: string, now: Date): ParseResult {
   try {
     data = JSON.parse(text);
   } catch {
-    return { ok: false, error: 'This file is not valid JSON. Choose an ExpiryMate backup file.' };
+    return { ok: false, error: msg('settings:import.error.notJson') };
   }
   if (!isRecord(data) || data.app !== BACKUP_APP) {
-    return { ok: false, error: 'This file is not an ExpiryMate backup.' };
+    return { ok: false, error: msg('settings:import.error.notBackup') };
   }
   if (typeof data.schemaVersion !== 'number' || data.schemaVersion > BACKUP_VERSION) {
     return {
       ok: false,
-      error: 'This backup was made by a newer version of ExpiryMate. Update the app and try again.',
+      error: msg('settings:import.error.newer'),
     };
   }
-  if (!Array.isArray(data.products)) return { ok: false, error: 'The backup has no product list.' };
+  if (!Array.isArray(data.products))
+    return { ok: false, error: msg('settings:import.error.noList') };
 
   const nowIso = now.toISOString();
   const products: Product[] = [];
@@ -99,9 +102,9 @@ export function parseBackup(text: string, now: Date): ParseResult {
   const seen = new Set<string>();
   data.products.forEach((raw, index) => {
     const parsed = parseProduct(raw, nowIso);
-    if (typeof parsed === 'string') rejected.push({ index: index + 1, reason: parsed });
+    if ('key' in parsed) rejected.push({ index: index + 1, reason: parsed });
     else if (seen.has(parsed.id))
-      rejected.push({ index: index + 1, reason: 'Duplicate id within the file.' });
+      rejected.push({ index: index + 1, reason: msg('settings:import.reject.duplicateId') });
     else {
       seen.add(parsed.id);
       products.push(parsed);
@@ -128,6 +131,7 @@ const CSV_COLUMNS = [
   'name',
   'category',
   'brand',
+  'barcode',
   'expiry_date',
   'purchase_date',
   'quantity',
@@ -156,6 +160,7 @@ export function toCsv(products: Product[]): string {
       csvCell(p.name, true),
       csvCell(p.category),
       csvCell(p.brand, true),
+      csvCell(p.barcode),
       csvCell(p.expiryDate),
       csvCell(p.purchaseDate),
       csvCell(p.quantity),

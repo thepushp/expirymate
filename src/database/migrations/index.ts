@@ -41,6 +41,26 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    version: 2,
+    description: 'barcode on products and barcode metadata cache',
+    sql: `
+      ALTER TABLE products ADD COLUMN barcode TEXT CHECK (barcode IS NULL OR barcode GLOB '[0-9]*');
+      CREATE INDEX idx_products_barcode ON products (barcode) WHERE barcode IS NOT NULL;
+      CREATE TABLE barcode_cache (
+        barcode TEXT PRIMARY KEY NOT NULL CHECK (barcode GLOB '[0-9]*'),
+        provider TEXT NOT NULL,
+        name TEXT,
+        brand TEXT,
+        image_url TEXT,
+        package_size TEXT,
+        category TEXT NOT NULL DEFAULT 'other',
+        category_tags TEXT NOT NULL DEFAULT '[]',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+    `,
+  },
 ];
 
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, type Settings } from '@/domain/types';
+import { DEFAULT_SETTINGS, SUPPORTED_LANGUAGES, type Settings } from '@/domain/types';
 import { validateReminderOffsets } from '@/domain/validation';
 import type { Db } from '../db';
 
@@ -28,6 +28,9 @@ function sanitize(
   ) {
     s.lowStockThreshold = raw.lowStockThreshold;
   }
+  if (raw.language === null) s.language = null;
+  else if (SUPPORTED_LANGUAGES.some((l) => l === raw.language))
+    s.language = raw.language as Settings['language'];
   if (raw.theme === 'system' || raw.theme === 'light' || raw.theme === 'dark') s.theme = raw.theme;
   return s;
 }

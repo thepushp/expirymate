@@ -1,4 +1,5 @@
-import { addDays, displayDate, localDateTime } from './dates';
+import { addDays, localDateTime } from './dates';
+import type { Translator } from './messages';
 import {
   OVERDUE_REPEAT_INTERVAL_DAYS,
   OVERDUE_REPEAT_MAX,
@@ -30,23 +31,27 @@ export function productIdFromReminderId(id: string): string | null {
   return parts.length === 2 ? parts[0] : null;
 }
 
-function beforeContent(p: Product, offset: number): { title: string; body: string } {
-  const when = displayDate(p.expiryDate);
+function beforeContent(
+  p: Product,
+  offset: number,
+  tr: Translator,
+): { title: string; body: string } {
+  const params = { name: p.name, date: tr.formatDate(p.expiryDate), count: offset };
   if (offset === 0) {
     return {
-      title: `${p.name} expires today`,
-      body: `Expiry date: ${when}. Check it and mark it as used or discarded.`,
+      title: tr.t('notifications:today.title', params),
+      body: tr.t('notifications:today.body', params),
     };
   }
   if (offset === 1) {
     return {
-      title: `${p.name} expires tomorrow`,
-      body: `Expiry date: ${when}. Plan to use it, or open the app to review it.`,
+      title: tr.t('notifications:tomorrow.title', params),
+      body: tr.t('notifications:tomorrow.body', params),
     };
   }
   return {
-    title: `${p.name} expires in ${offset} days`,
-    body: `Expiry date: ${when}. Plan to use it soon, or open the app to review it.`,
+    title: tr.t('notifications:soon.title', params),
+    body: tr.t('notifications:soon.body', params),
   };
 }
 
@@ -58,6 +63,7 @@ export function planReminders(
   products: Product[],
   settings: Settings,
   now: Date,
+  tr: Translator,
 ): PlannedReminder[] {
   if (!settings.notificationsEnabled) return [];
   const planned: PlannedReminder[] = [];
@@ -81,7 +87,7 @@ export function planReminders(
         p,
         reminderId(p.id, 'before', offset),
         addDays(p.expiryDate, -offset),
-        beforeContent(p, offset),
+        beforeContent(p, offset, tr),
       );
     }
     if (settings.overdueRepeat) {
@@ -91,8 +97,11 @@ export function planReminders(
           reminderId(p.id, 'overdue', n),
           addDays(p.expiryDate, n * OVERDUE_REPEAT_INTERVAL_DAYS),
           {
-            title: `${p.name} has expired`,
-            body: `Expired on ${displayDate(p.expiryDate)}. Check it, then mark it as used or discarded.`,
+            title: tr.t('notifications:overdue.title', { name: p.name }),
+            body: tr.t('notifications:overdue.body', {
+              name: p.name,
+              date: tr.formatDate(p.expiryDate),
+            }),
           },
         );
       }

@@ -1,0 +1,60 @@
+{
+  "title": "Scan barcode",
+  "instructions": "Point the camera at the barcode on the package.",
+  "formats": "Reads EAN-13, EAN-8, UPC-A and UPC-E barcodes.",
+  "camera": {
+    "title": "Camera access needed",
+    "explain": "ExpiryMate uses the camera only to read barcodes. Nothing is recorded or saved.",
+    "allow": "Allow camera",
+    "blocked": "Camera access is blocked. You can allow it in your phone settings, or type the barcode below.",
+    "unavailable": "The camera is not available on this device. You can type the barcode below."
+  },
+  "manual": {
+    "label": "Or type the barcode",
+    "placeholder": "e.g. 8901234567890",
+    "lookup": "Look up"
+  },
+  "invalid": {
+    "empty": "Enter the barcode digits.",
+    "format": "A barcode has 8, 12 or 13 digits. Check what you typed.",
+    "check_digit": "That barcode doesn't look valid (the last digit doesn't match). Check the digits and try again."
+  },
+  "looking": "Looking up product…",
+  "found": {
+    "title": "Product found",
+    "fromCache": "Saved on this phone from an earlier lookup.",
+    "stale": "This information may be out of date. It is shown because the product database could not be reached.",
+    "packageSize": "Package size: {{size}}",
+    "unnamed": "Name not available",
+    "reminder": "The expiry date is not stored in the barcode. Check the package and enter it yourself.",
+    "use": "Use these details",
+    "refresh": "Refresh",
+    "scanAgain": "Scan again"
+  },
+  "notFound": {
+    "title": "Product not found",
+    "message": "This barcode is not in the Open Food Facts database yet. The barcode is kept; enter the product details yourself.",
+    "manual": "Manual entry"
+  },
+  "error": {
+    "network": "No internet connection, so the product could not be looked up.",
+    "timeout": "The lookup took too long.",
+    "rate_limited": "Too many lookups right now. Please wait a minute and try again.",
+    "server": "The product database is not responding.",
+    "bad_response": "The product database sent an unexpected answer.",
+    "invalid_barcode": "That barcode is not valid.",
+    "title": "Product information could not be retrieved",
+    "keptNote": "Your barcode is kept. You can retry or fill in the details yourself."
+  },
+  "duplicate": {
+    "title": "You already have this product",
+    "message_one": "{{count}} package with this barcode is already in your inventory (expires {{dates}}).",
+    "message_other": "{{count}} packages with this barcode are already in your inventory (expiring {{dates}}).",
+    "addBatch": "Add another batch",
+    "openExisting": "Open existing",
+    "cancel": "Cancel"
+  },
+  "attribution": "Product data from Open Food Facts (ODbL). Product images CC BY-SA.",
+  "close": "Close scanner",
+  "frame": "Barcode scanning area"
+}

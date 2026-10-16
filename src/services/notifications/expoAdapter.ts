@@ -1,15 +1,15 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
-import type { NotificationAdapter, PermissionState } from './adapter';
+import type { ChannelInfo, NotificationAdapter, PermissionState } from './adapter';
 
 export const CHANNEL_ID = 'expiry-reminders';
 
-async function ensureChannel(): Promise<void> {
+async function ensureChannel(channel: ChannelInfo): Promise<void> {
   if (Platform.OS !== 'android') return;
   await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-    name: 'Expiry reminders',
-    description: 'Reminders before your products expire',
+    name: channel.name,
+    description: channel.description,
     // eslint-disable-next-line import/namespace -- enum re-exported from a types module the plugin can't follow
     importance: Notifications.AndroidImportance.DEFAULT,
   });
@@ -38,8 +38,8 @@ export function createExpoNotificationAdapter(): NotificationAdapter {
     async getPermission() {
       return toState(await Notifications.getPermissionsAsync());
     },
-    async requestPermission() {
-      await ensureChannel(); // Android 13+ shows the prompt only once a channel exists.
+    async requestPermission(channel) {
+      await ensureChannel(channel); // Android 13+ shows the prompt only once a channel exists.
       return toState(await Notifications.requestPermissionsAsync());
     },
     async getScheduled() {
@@ -50,7 +50,7 @@ export function createExpoNotificationAdapter(): NotificationAdapter {
       });
     },
     async schedule(r) {
-      await ensureChannel();
+      await ensureChannel(r.channel);
       await Notifications.scheduleNotificationAsync({
         identifier: r.id,
         content: {

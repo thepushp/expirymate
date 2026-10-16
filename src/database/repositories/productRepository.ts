@@ -6,6 +6,7 @@ interface Row {
   name: string;
   category: string;
   brand: string | null;
+  barcode: string | null;
   expiry_date: string;
   purchase_date: string | null;
   quantity: number | null;
@@ -36,6 +37,7 @@ function fromRow(r: Row): Product {
     name: r.name,
     category: r.category,
     brand: r.brand,
+    barcode: r.barcode,
     expiryDate: r.expiry_date,
     purchaseDate: r.purchase_date,
     quantity: r.quantity,
@@ -52,7 +54,7 @@ function fromRow(r: Row): Product {
   };
 }
 
-const COLUMNS = `id, name, category, brand, expiry_date, purchase_date, quantity, unit, low_stock_threshold,
+const COLUMNS = `id, name, category, brand, barcode, expiry_date, purchase_date, quantity, unit, low_stock_threshold,
   storage_location, notes, reminders_enabled, reminder_offsets, status, status_changed_at, created_at, updated_at`;
 
 function toParams(p: Product) {
@@ -61,6 +63,7 @@ function toParams(p: Product) {
     p.name,
     p.category,
     p.brand,
+    p.barcode,
     p.expiryDate,
     p.purchaseDate,
     p.quantity,
@@ -77,7 +80,7 @@ function toParams(p: Product) {
   ];
 }
 
-const PLACEHOLDERS = '?, '.repeat(16) + '?';
+const PLACEHOLDERS = '?, '.repeat(17) + '?';
 const UPDATE_SET = COLUMNS.split(',')
   .map((c) => c.trim())
   .filter((c) => c !== 'id')
@@ -115,6 +118,14 @@ export class ProductRepository {
   async listAll(): Promise<Product[]> {
     const rows = await this.db.getAllAsync<Row>(
       `SELECT ${COLUMNS} FROM products ORDER BY expiry_date ASC, name COLLATE NOCASE ASC, id ASC`,
+    );
+    return rows.map(fromRow);
+  }
+
+  async findActiveByBarcode(barcode: string): Promise<Product[]> {
+    const rows = await this.db.getAllAsync<Row>(
+      `SELECT ${COLUMNS} FROM products WHERE barcode = ? AND status = 'active' ORDER BY expiry_date ASC`,
+      [barcode],
     );
     return rows.map(fromRow);
   }

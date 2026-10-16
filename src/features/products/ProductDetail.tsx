@@ -1,32 +1,40 @@
 import React, { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Screen } from '@/components/Screen';
 import { StatusBadge } from '@/components/StatusBadge';
 import { AppText } from '@/components/Text';
-import { displayDate } from '@/domain/dates';
 import { getExpiryStatus } from '@/domain/status';
-import { categoryLabel, type Product, type Settings } from '@/domain/types';
+import type { Product, Settings } from '@/domain/types';
 import { useApp } from '@/features/app/AppProvider';
+import { displayStorage, displayUnit } from '@/i18n/labels';
+import { useFormat } from '@/i18n/useFormat';
 import { spacing } from '@/theme';
 import { QuantityDialog } from './QuantityDialog';
 
-function pad(n: number) {
-  return String(n).padStart(2, '0');
-}
+const pad = (n: number) => String(n).padStart(2, '0');
 
-function reminderSummary(p: Product, s: Settings): string {
-  if (p.status !== 'active') return 'No reminders: this product is no longer in your inventory.';
-  if (!p.remindersEnabled) return 'Reminders are off for this product.';
-  const when = `at ${pad(s.reminderHour)}:${pad(s.reminderMinute)}`;
+function reminderSummary(t: TFunction, p: Product, s: Settings): string {
+  if (p.status !== 'active') return t('products:detail.remindersInactive');
+  if (!p.remindersEnabled) return t('products:detail.remindersOffProduct');
   const parts = [...p.reminderOffsets]
     .sort((a, b) => b - a)
-    .map((n) => (n === 0 ? 'on the expiry day' : n === 1 ? '1 day before' : `${n} days before`));
-  const base = parts.length ? `${parts.join(', ')} ${when}` : 'No reminder days selected';
-  return s.notificationsEnabled ? base : `${base} (paused: reminders are off in Settings)`;
+    .map((n) =>
+      n === 0 ? t('products:detail.offsetOnDay') : t('common:offsets.before', { count: n }),
+    );
+  const base =
+    parts.length > 0
+      ? t('products:detail.reminderAt', {
+          offsets: parts.join(', '),
+          time: `${pad(s.reminderHour)}:${pad(s.reminderMinute)}`,
+        })
+      : t('products:detail.noOffsets');
+  return s.notificationsEnabled ? base : t('products:detail.paused', { summary: base });
 }
 
 function Row({ label, value }: { label: string; value: string }) {
@@ -44,16 +52,18 @@ export function ProductDetail() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const app = useApp();
+  const { t, i18n } = useTranslation(['products', 'common']);
+  const f = useFormat();
   const product = app.products.find((p) => p.id === id);
   const [quantityOpen, setQuantityOpen] = useState(false);
 
   if (!product) {
     return (
       <Screen>
-        <Stack.Screen options={{ title: 'Product' }} />
-        <AppText variant="heading">Product not found</AppText>
-        <AppText muted>It may have been deleted.</AppText>
-        <Button title="Back to home" onPress={() => router.replace('/')} />
+        <Stack.Screen options={{ title: t('screen.product') }} />
+        <AppText variant="heading">{t('notFound.title')}</AppText>
+        <AppText muted>{t('notFound.message')}</AppText>
+        <Button title={t('notFound.backHome')} onPress={() => router.replace('/')} />
       </Screen>
     );
   }
@@ -61,30 +71,29 @@ export function ProductDetail() {
   const status = getExpiryStatus(product, app.today, app.settings.warningDays);
   const qty =
     product.quantity !== null
-      ? `${product.quantity}${product.unit ? ` ${product.unit}` : ''}`
+      ? `${f.number(product.quantity)}${product.unit ? ` ${displayUnit(i18n, product.unit)}` : ''}`
       : null;
+  const brandCategory = [product.brand, t(`common:categories.${product.category}`)]
+    .filter(Boolean)
+    .join(' · ');
 
   const lifecycle = async (to: 'consumed' | 'discarded' | 'active') => {
     const r = await app.setLifecycle(product.id, to);
-    if (!r.ok) Alert.alert('Could not update', r.error);
+    if (!r.ok) Alert.alert(t('detail.couldNotUpdate'), f.msg(r.error));
   };
 
   const confirmDelete = () =>
-    Alert.alert(
-      `Delete ${product.name}?`,
-      'This permanently removes the product and its reminders. If you just used it up or threw it away, mark it as consumed or discarded instead to keep a history.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            await app.deleteProduct(product.id);
-            router.back();
-          },
+    Alert.alert(t('detail.deleteTitle', { name: product.name }), t('detail.deleteMessage'), [
+      { text: t('common:actions.cancel'), style: 'cancel' },
+      {
+        text: t('common:actions.delete'),
+        style: 'destructive',
+        onPress: async () => {
+          await app.deleteProduct(product.id);
+          router.back();
         },
-      ],
-    );
+      },
+    ]);
 
   return (
     <Screen>
@@ -93,31 +102,31 @@ export function ProductDetail() {
         <AppText variant="title" accessibilityRole="header">
           {product.name}
         </AppText>
-        <AppText muted>
-          {[product.brand, categoryLabel(product.category)].filter(Boolean).join(' · ')}
-        </AppText>
+        <AppText muted>{brandCategory}</AppText>
         <StatusBadge status={status} />
         {status.kind === 'expired' || status.kind === 'today' ? (
           <AppText variant="caption" muted>
-            Check this product carefully before any use. If you are unsure, it is safest to discard
-            it.
+            {t('detail.caution')}
           </AppText>
         ) : null}
       </Card>
 
       <Card style={styles.details}>
-        <Row label="Expiry date" value={displayDate(product.expiryDate)} />
+        <Row label={t('detail.expiryDate')} value={f.date(product.expiryDate)} />
         {product.purchaseDate ? (
-          <Row label="Purchased" value={displayDate(product.purchaseDate)} />
+          <Row label={t('detail.purchased')} value={f.date(product.purchaseDate)} />
         ) : null}
-        {qty ? <Row label="Quantity" value={qty} /> : null}
-        {product.storageLocation ? <Row label="Stored in" value={product.storageLocation} /> : null}
-        <Row label="Reminders" value={reminderSummary(product, app.settings)} />
-        {product.notes ? <Row label="Notes" value={product.notes} /> : null}
+        {qty ? <Row label={t('detail.quantity')} value={qty} /> : null}
+        {product.storageLocation ? (
+          <Row label={t('detail.storedIn')} value={displayStorage(i18n, product.storageLocation)} />
+        ) : null}
+        <Row label={t('detail.reminders')} value={reminderSummary(t, product, app.settings)} />
+        {product.barcode ? <Row label={t('detail.barcode')} value={product.barcode} /> : null}
+        {product.notes ? <Row label={t('detail.notes')} value={product.notes} /> : null}
         {product.statusChangedAt ? (
           <Row
-            label={product.status === 'consumed' ? 'Consumed on' : 'Discarded on'}
-            value={displayDate(product.statusChangedAt.slice(0, 10))}
+            label={product.status === 'consumed' ? t('detail.consumedOn') : t('detail.discardedOn')}
+            value={f.date(product.statusChangedAt.slice(0, 10))}
           />
         ) : null}
       </Card>
@@ -126,26 +135,26 @@ export function ProductDetail() {
         {product.status === 'active' ? (
           <>
             <Button
-              title="Mark as consumed"
+              title={t('detail.markConsumed')}
               icon="checkmark-done"
               onPress={() => void lifecycle('consumed')}
             />
             <Button
-              title="Mark as discarded"
+              title={t('detail.markDiscarded')}
               icon="trash-bin-outline"
               variant="secondary"
               onPress={() => void lifecycle('discarded')}
             />
             {product.quantity !== null ? (
               <Button
-                title="Adjust quantity"
+                title={t('detail.adjustQuantity')}
                 icon="remove-circle-outline"
                 variant="secondary"
                 onPress={() => setQuantityOpen(true)}
               />
             ) : null}
             <Button
-              title="Edit product"
+              title={t('detail.edit')}
               icon="create-outline"
               variant="secondary"
               onPress={() => router.push({ pathname: '/product/form', params: { id: product.id } })}
@@ -153,13 +162,13 @@ export function ProductDetail() {
           </>
         ) : (
           <Button
-            title="Move back to inventory"
+            title={t('detail.restore')}
             icon="arrow-undo"
             onPress={() => void lifecycle('active')}
           />
         )}
         <Button
-          title="Add another batch"
+          title={t('detail.addBatch')}
           icon="copy-outline"
           variant="secondary"
           onPress={() =>
@@ -167,7 +176,7 @@ export function ProductDetail() {
           }
         />
         <Button
-          title="Delete product"
+          title={t('detail.delete')}
           icon="trash-outline"
           variant="danger"
           onPress={confirmDelete}

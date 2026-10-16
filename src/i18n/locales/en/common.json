@@ -1,0 +1,122 @@
+{
+  "appName": "ExpiryMate",
+  "months": {
+    "0": "Jan",
+    "1": "Feb",
+    "2": "Mar",
+    "3": "Apr",
+    "4": "May",
+    "5": "Jun",
+    "6": "Jul",
+    "7": "Aug",
+    "8": "Sep",
+    "9": "Oct",
+    "10": "Nov",
+    "11": "Dec"
+  },
+  "tabs": {
+    "home": "Home",
+    "inventory": "Inventory",
+    "expired": "Expired",
+    "settings": "Settings"
+  },
+  "expiredBadge_one": "Expired, {{count}} product",
+  "expiredBadge_other": "Expired, {{count}} products",
+  "actions": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "retry": "Retry",
+    "close": "Close",
+    "goBack": "Go back",
+    "openSettings": "Open phone settings",
+    "add": "Add",
+    "change": "Change",
+    "ok": "OK"
+  },
+  "field": { "required": "{{label}}, required" },
+  "categories": {
+    "food": "Groceries & food",
+    "medicine": "Medicines",
+    "personal_care": "Personal care & cosmetics",
+    "cleaning": "Household cleaning",
+    "baby": "Baby products",
+    "other": "Other"
+  },
+  "units": {
+    "pieces": "pieces",
+    "packets": "packets",
+    "bottles": "bottles",
+    "boxes": "boxes",
+    "tablets": "tablets",
+    "g": "g",
+    "kg": "kg",
+    "ml": "ml",
+    "l": "l"
+  },
+  "storage": {
+    "refrigerator": "Refrigerator",
+    "freezer": "Freezer",
+    "kitchen_cabinet": "Kitchen cabinet",
+    "pantry": "Pantry",
+    "medicine_box": "Medicine box",
+    "bathroom": "Bathroom",
+    "other": "Other"
+  },
+  "status": {
+    "expiredYesterday": "Expired yesterday",
+    "expiredDaysAgo_one": "Expired {{count}} day ago",
+    "expiredDaysAgo_other": "Expired {{count}} days ago",
+    "expiresToday": "Expires today",
+    "expiresTomorrow": "Expires tomorrow",
+    "expiresInDays_one": "Expires in {{count}} day",
+    "expiresInDays_other": "Expires in {{count}} days",
+    "safe_one": "Safe for now · {{count}} day left",
+    "safe_other": "Safe for now · {{count}} days left",
+    "consumed": "Consumed",
+    "discarded": "Discarded"
+  },
+  "offsets": {
+    "before_one": "{{count}} day before",
+    "before_other": "{{count}} days before",
+    "onDay": "On expiry day",
+    "customLabel": "Other number of days before",
+    "customPlaceholder": "e.g. 10",
+    "addCustom": "Add custom reminder day",
+    "customInvalid": "Enter a whole number of days from 0 to {{max}}."
+  },
+  "validation": {
+    "offsetsList": "Reminder days must be a list of numbers.",
+    "offsetsMax": "Choose at most {{max}} reminders.",
+    "offsetsRange": "Reminder days must be whole numbers from 0 to {{max}}.",
+    "offsetsUnique": "Each reminder day can only be used once.",
+    "nameRequired": "Enter a product name.",
+    "nameLength": "Name must be {{max}} characters or fewer.",
+    "categoryRequired": "Choose a category.",
+    "expiryRequired": "Choose an expiry date. It is required in this version.",
+    "dateInvalid": "That is not a valid date.",
+    "purchaseAfterExpiry": "Purchase date cannot be after the expiry date.",
+    "quantityNumber": "Enter a number, for example 2 or 0.5.",
+    "quantityTooLarge": "That quantity is too large.",
+    "thresholdNumber": "Enter a number, for example 1.",
+    "thresholdNeedsQuantity": "Enter a quantity first to use low-stock alerts.",
+    "unitLength": "Unit must be {{max}} characters or fewer.",
+    "unitNeedsQuantity": "Enter a quantity for this unit.",
+    "brandLength": "Brand must be {{max}} characters or fewer.",
+    "notesLength": "Notes must be {{max}} characters or fewer.",
+    "barcodeInvalid": "Enter a valid barcode (8, 12 or 13 digits)."
+  },
+  "errors": {
+    "noQuantity": "This product has no quantity to adjust.",
+    "amountPositive": "Enter an amount greater than zero.",
+    "onlyHaveLeft": "You only have {{quantity}} left.",
+    "quantityNegative": "Quantity cannot be negative.",
+    "quantityTooLarge": "That quantity is too large.",
+    "productMissing": "This product no longer exists.",
+    "transitionBlocked": "This product cannot be changed that way.",
+    "startupTitle": "ExpiryMate could not start",
+    "startupDataSafe": "Your data has not been changed. Close and reopen the app to try again.",
+    "dbOpenFailed": "The database could not be opened.",
+    "tryAgain": "Try again"
+  }
+}

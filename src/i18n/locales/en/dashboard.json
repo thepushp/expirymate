@@ -1,0 +1,29 @@
+{
+  "title": "Home",
+  "tiles": {
+    "active": "Active products",
+    "soon_one": "Expiring in {{count}} day",
+    "soon_other": "Expiring in {{count}} days",
+    "expired": "Expired",
+    "low": "Low stock",
+    "a11y": "{{label}}: {{value}}"
+  },
+  "empty": {
+    "title": "Nothing to track yet",
+    "message": "Add the products you have at home with their expiry dates. ExpiryMate will remind you before they expire so less goes to waste.",
+    "action": "Add your first product"
+  },
+  "expiredReview_one": "{{count}} expired product to review",
+  "expiredReview_other": "{{count}} expired products to review",
+  "expiredReviewHint": "Tap to check and discard or update them.",
+  "expiredReviewA11y_one": "{{count}} expired product. Review it.",
+  "expiredReviewA11y_other": "{{count}} expired products. Review them.",
+  "comingUp": "Coming up",
+  "noUpcoming": "No upcoming expiries.",
+  "permission": {
+    "title": "Turn on expiry reminders",
+    "ask": "Allow notifications so ExpiryMate can remind you before products expire, even when the app is closed. Reminders are created on your phone and need no internet.",
+    "blocked": "Notifications are blocked for ExpiryMate, so you will not get reminders. You can allow them in your phone settings.",
+    "allow": "Allow notifications"
+  }
+}

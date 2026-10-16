@@ -46,6 +46,8 @@ export interface Product {
   name: string;
   category: string;
   brand: string | null;
+  /** Canonical GTIN (see domain/barcode.ts). Identifies the packaged product, not an individual batch. */
+  barcode: string | null;
   expiryDate: DateString;
   purchaseDate: DateString | null;
   quantity: number | null;
@@ -68,6 +70,7 @@ export type ProductInput = Pick<
   | 'name'
   | 'category'
   | 'brand'
+  | 'barcode'
   | 'expiryDate'
   | 'purchaseDate'
   | 'quantity'
@@ -81,6 +84,9 @@ export type ProductInput = Pick<
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 
+export const SUPPORTED_LANGUAGES = ['en', 'hi'] as const;
+export type Language = (typeof SUPPORTED_LANGUAGES)[number];
+
 export interface Settings {
   notificationsEnabled: boolean;
   defaultReminderOffsets: number[];
@@ -90,6 +96,8 @@ export interface Settings {
   overdueRepeat: boolean;
   lowStockThreshold: number;
   theme: ThemePreference;
+  /** null = follow the device language until the user chooses one. */
+  language: Language | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -101,6 +109,7 @@ export const DEFAULT_SETTINGS: Settings = {
   overdueRepeat: false,
   lowStockThreshold: 1,
   theme: 'system',
+  language: null,
 };
 
 export const MAX_REMINDER_OFFSETS = 5;

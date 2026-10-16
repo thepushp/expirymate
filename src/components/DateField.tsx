@@ -2,9 +2,11 @@ import React, { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 
-import { dateToString, displayDate, stringToPickerDate } from '@/domain/dates';
+import { dateToString, stringToPickerDate } from '@/domain/dates';
 import type { DateString } from '@/domain/types';
+import { useFormat } from '@/i18n/useFormat';
 import { MIN_TOUCH, radius, spacing } from '@/theme';
 import { useTheme } from '@/theme/useTheme';
 import { AppText } from './Text';
@@ -32,6 +34,8 @@ export function DateField({
   testID,
 }: Props) {
   const { colors, isDark } = useTheme();
+  const { t } = useTranslation(['products', 'common']);
+  const f = useFormat();
   const [iosOpen, setIosOpen] = useState(false);
   const pickerValue = value ? stringToPickerDate(value) : new Date();
 
@@ -60,24 +64,27 @@ export function DateField({
           testID={testID}
           onPress={open}
           accessibilityRole="button"
-          accessibilityLabel={`${label}${required ? ', required' : ''}: ${value ? displayDate(value) : 'not set'}. Double tap to choose a date.`}
+          accessibilityLabel={t('products:form.dateA11y', {
+            label: required ? t('common:field.required', { label }) : label,
+            value: value ? f.date(value) : t('products:form.dateNotSet'),
+          })}
           style={[
             styles.input,
             { backgroundColor: colors.surface, borderColor: error ? colors.danger : colors.border },
           ]}
         >
           <Ionicons name="calendar-outline" size={20} color={colors.textMuted} />
-          <AppText muted={!value}>{value ? displayDate(value) : 'Choose a date'}</AppText>
+          <AppText muted={!value}>{value ? f.date(value) : t('products:form.chooseDate')}</AppText>
         </Pressable>
         {clearable && value ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Clear ${label}`}
+            accessibilityLabel={t('products:form.clearField', { label })}
             onPress={() => onChange('')}
             style={styles.clear}
           >
             <AppText variant="label" color={colors.primary}>
-              Clear
+              {t('products:form.clear')}
             </AppText>
           </Pressable>
         ) : null}

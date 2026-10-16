@@ -1,3 +1,5 @@
+import { normalizeBarcode } from './barcode';
+import { msg, type Msg } from './messages';
 import { isValidDate, daysBetween } from './dates';
 import {
   CATEGORY_KEYS,
@@ -7,13 +9,14 @@ import {
   type ProductInput,
 } from './types';
 
-export type FieldErrors = Partial<Record<keyof ProductInput, string>>;
+export type FieldErrors = Partial<Record<keyof ProductInput, Msg>>;
 
 /** Raw values as typed in the form. */
 export interface ProductDraft {
   name: string;
   category: string;
   brand: string;
+  barcode: string;
   expiryDate: string;
   purchaseDate: string;
   quantity: string;
@@ -39,16 +42,16 @@ export function parseNumber(s: string): number | null {
   return Number(t);
 }
 
-export function validateReminderOffsets(offsets: unknown): string | null {
-  if (!Array.isArray(offsets)) return 'Reminder days must be a list of numbers.';
+export function validateReminderOffsets(offsets: unknown): Msg | null {
+  if (!Array.isArray(offsets)) return msg('common:validation.offsetsList');
   if (offsets.length > MAX_REMINDER_OFFSETS)
-    return `Choose at most ${MAX_REMINDER_OFFSETS} reminders.`;
+    return msg('common:validation.offsetsMax', { max: MAX_REMINDER_OFFSETS });
   const seen = new Set<number>();
   for (const o of offsets) {
     if (!Number.isInteger(o) || o < 0 || o > MAX_REMINDER_DAYS) {
-      return `Reminder days must be whole numbers from 0 to ${MAX_REMINDER_DAYS}.`;
+      return msg('common:validation.offsetsRange', { max: MAX_REMINDER_DAYS });
     }
-    if (seen.has(o)) return 'Each reminder day can only be used once.';
+    if (seen.has(o)) return msg('common:validation.offsetsUnique');
     seen.add(o);
   }
   return null;
@@ -57,49 +60,59 @@ export function validateReminderOffsets(offsets: unknown): string | null {
 export function validateDraft(draft: ProductDraft): ValidationResult {
   const errors: FieldErrors = {};
   const name = draft.name.trim();
-  if (!name) errors.name = 'Enter a product name.';
-  else if (name.length > 100) errors.name = 'Name must be 100 characters or fewer.';
+  if (!name) errors.name = msg('common:validation.nameRequired');
+  else if (name.length > 100) errors.name = msg('common:validation.nameLength', { max: 100 });
 
-  if (!CATEGORY_KEYS.includes(draft.category)) errors.category = 'Choose a category.';
+  if (!CATEGORY_KEYS.includes(draft.category))
+    errors.category = msg('common:validation.categoryRequired');
 
-  if (!draft.expiryDate)
-    errors.expiryDate = 'Choose an expiry date. It is required in this version.';
-  else if (!isValidDate(draft.expiryDate)) errors.expiryDate = 'That is not a valid date.';
+  if (!draft.expiryDate) errors.expiryDate = msg('common:validation.expiryRequired');
+  else if (!isValidDate(draft.expiryDate)) errors.expiryDate = msg('common:validation.dateInvalid');
 
   const purchaseDate = trimOrNull(draft.purchaseDate);
   if (purchaseDate !== null) {
-    if (!isValidDate(purchaseDate)) errors.purchaseDate = 'That is not a valid date.';
+    if (!isValidDate(purchaseDate)) errors.purchaseDate = msg('common:validation.dateInvalid');
     else if (!errors.expiryDate && daysBetween(purchaseDate, draft.expiryDate) < 0) {
-      errors.purchaseDate = 'Purchase date cannot be after the expiry date.';
+      errors.purchaseDate = msg('common:validation.purchaseAfterExpiry');
     }
   }
 
   let quantity: number | null = null;
   if (draft.quantity.trim() !== '') {
     const q = parseNumber(draft.quantity);
-    if (q === null) errors.quantity = 'Enter a number, for example 2 or 0.5.';
-    else if (q > MAX_QUANTITY) errors.quantity = 'That quantity is too large.';
+    if (q === null) errors.quantity = msg('common:validation.quantityNumber');
+    else if (q > MAX_QUANTITY) errors.quantity = msg('common:validation.quantityTooLarge');
     else quantity = Math.round(q * 1000) / 1000;
   }
 
   let lowStockThreshold: number | null = null;
   if (draft.lowStockThreshold.trim() !== '') {
     const t = parseNumber(draft.lowStockThreshold);
-    if (t === null || t > MAX_QUANTITY) errors.lowStockThreshold = 'Enter a number, for example 1.';
+    if (t === null || t > MAX_QUANTITY)
+      errors.lowStockThreshold = msg('common:validation.thresholdNumber');
     else if (quantity === null && !errors.quantity) {
-      errors.lowStockThreshold = 'Enter a quantity first to use low-stock alerts.';
+      errors.lowStockThreshold = msg('common:validation.thresholdNeedsQuantity');
     } else lowStockThreshold = t;
   }
 
   const unit = trimOrNull(draft.unit);
-  if (unit && unit.length > 20) errors.unit = 'Unit must be 20 characters or fewer.';
+  if (unit && unit.length > 20) errors.unit = msg('common:validation.unitLength', { max: 20 });
   if (unit && quantity === null && !errors.quantity)
-    errors.quantity = 'Enter a quantity for this unit.';
+    errors.quantity = msg('common:validation.unitNeedsQuantity');
 
   const brand = trimOrNull(draft.brand);
-  if (brand && brand.length > 100) errors.brand = 'Brand must be 100 characters or fewer.';
+  if (brand && brand.length > 100)
+    errors.brand = msg('common:validation.brandLength', { max: 100 });
   const notes = trimOrNull(draft.notes);
-  if (notes && notes.length > 1000) errors.notes = 'Notes must be 1000 characters or fewer.';
+  if (notes && notes.length > 1000)
+    errors.notes = msg('common:validation.notesLength', { max: 1000 });
+
+  let barcode: string | null = null;
+  if (draft.barcode.trim() !== '') {
+    const b = normalizeBarcode(draft.barcode);
+    if (b.ok) barcode = b.code;
+    else errors.barcode = msg('common:validation.barcodeInvalid');
+  }
 
   const offsetsError = validateReminderOffsets(draft.reminderOffsets);
   if (offsetsError) errors.reminderOffsets = offsetsError;
@@ -112,6 +125,7 @@ export function validateDraft(draft: ProductDraft): ValidationResult {
       name,
       category: draft.category,
       brand,
+      barcode,
       expiryDate: draft.expiryDate,
       purchaseDate,
       quantity,

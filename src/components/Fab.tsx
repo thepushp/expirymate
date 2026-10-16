@@ -2,17 +2,19 @@ import React from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '@/theme/useTheme';
 
 export function AddProductFab() {
   const { colors } = useTheme();
   const router = useRouter();
+  const { t } = useTranslation('products');
   return (
     <Pressable
       testID="add-product-fab"
       accessibilityRole="button"
-      accessibilityLabel="Add product"
+      accessibilityLabel={t('screen.add')}
       onPress={() => router.push('/product/form')}
       style={({ pressed }) => [
         styles.fab,

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { makeProduct } from '@/test-utils/fixtures';
 import { closeTestDb, createMigratedTestDb, createTestDb } from '@/test-utils/testDb';
 import { DEFAULT_SETTINGS } from '@/domain/types';
-import { getSchemaVersion, LATEST_VERSION, runMigrations } from '../migrations';
+import { getSchemaVersion, LATEST_VERSION, MIGRATIONS, runMigrations } from '../migrations';
 import { ProductRepository } from '../repositories/productRepository';
 import { SettingsRepository } from '../repositories/settingsRepository';
 
@@ -147,5 +147,38 @@ describe('SettingsRepository', () => {
       theme: 'system',
     });
     expect(await repo.get()).toEqual(bad);
+  });
+});
+
+describe('migration 2 (barcode)', () => {
+  it('upgrades a version 1 database without losing products', async () => {
+    const db = createTestDb();
+    await runMigrations(db, MIGRATIONS.slice(0, 1));
+    expect(await getSchemaVersion(db)).toBe(1);
+    await db.runAsync(
+      `INSERT INTO products (id, name, category, expiry_date, created_at, updated_at) VALUES ('old1', 'Old milk', 'food', '2026-12-01', 'x', 'x')`,
+    );
+    expect(await runMigrations(db)).toBe(LATEST_VERSION);
+    const repo = new ProductRepository(db);
+    expect(await repo.getById('old1')).toMatchObject({
+      name: 'Old milk',
+      barcode: null,
+      expiryDate: '2026-12-01',
+    });
+    await repo.insert(makeProduct({ id: 'new1', barcode: '3017620422003' }));
+    expect((await repo.getById('new1'))?.barcode).toBe('3017620422003');
+  });
+
+  it('finds active batches by barcode and keeps the cache separate from inventory', async () => {
+    const db = await createMigratedTestDb();
+    const repo = new ProductRepository(db);
+    await repo.insert(makeProduct({ id: 'a', barcode: '3017620422003', expiryDate: '2026-12-01' }));
+    await repo.insert(makeProduct({ id: 'b', barcode: '3017620422003', expiryDate: '2026-11-01' }));
+    await repo.insert(makeProduct({ id: 'c', barcode: '3017620422003', status: 'consumed' }));
+    await repo.insert(makeProduct({ id: 'd', barcode: null }));
+    expect((await repo.findActiveByBarcode('3017620422003')).map((p) => p.id)).toEqual(['b', 'a']);
+    await expect(repo.insert(makeProduct({ barcode: 'abc' }))).rejects.toThrow(); // constraint
+    const rows = await db.getAllAsync('SELECT * FROM barcode_cache');
+    expect(rows).toEqual([]);
   });
 });
