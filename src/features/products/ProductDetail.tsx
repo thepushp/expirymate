@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -7,10 +8,11 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Screen } from '@/components/Screen';
+import { ProductImage } from '@/components/ProductImage';
 import { StatusBadge } from '@/components/StatusBadge';
 import { AppText } from '@/components/Text';
 import { getExpiryStatus } from '@/domain/status';
-import type { Product, Settings } from '@/domain/types';
+import { CATEGORIES, type Product, type Settings } from '@/domain/types';
 import { useApp } from '@/features/app/AppProvider';
 import { displayStorage, displayUnit } from '@/i18n/labels';
 import { useFormat } from '@/i18n/useFormat';
@@ -99,6 +101,20 @@ export function ProductDetail() {
     <Screen>
       <Stack.Screen options={{ title: product.name }} />
       <Card style={styles.header}>
+        <View style={styles.hero}>
+          <ProductImage
+            testID="detail-image"
+            uri={product.imageUrl}
+            size={160}
+            icon={
+              (CATEGORIES.find((c) => c.key === product.category)?.icon ??
+                'cube-outline') as keyof typeof Ionicons.glyphMap
+            }
+            label={t('detail.imageAlt', { name: product.name })}
+            placeholderLabel={t('detail.imageNone')}
+            errorLabel={t('detail.imageFailed')}
+          />
+        </View>
         <AppText variant="title" accessibilityRole="header">
           {product.name}
         </AppText>
@@ -196,6 +212,7 @@ export function ProductDetail() {
 
 const styles = StyleSheet.create({
   header: { gap: spacing.sm },
+  hero: { alignItems: 'center' },
   details: { gap: spacing.md },
   row: { gap: 2 },
   actions: { gap: spacing.sm },

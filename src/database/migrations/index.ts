@@ -61,6 +61,16 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    version: 3,
+    description: 'product image URL (reuses image URLs already held in the barcode cache)',
+    sql: `
+      ALTER TABLE products ADD COLUMN image_url TEXT;
+      UPDATE products SET image_url = (
+        SELECT c.image_url FROM barcode_cache c WHERE c.barcode = products.barcode
+      ) WHERE barcode IS NOT NULL;
+    `,
+  },
 ];
 
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

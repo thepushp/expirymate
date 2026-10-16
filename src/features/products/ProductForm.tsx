@@ -33,6 +33,7 @@ function draftFrom(p: Product | undefined, settings: Settings, asNewBatch: boole
       category: '',
       brand: '',
       barcode: '',
+      imageUrl: '',
       expiryDate: '',
       purchaseDate: '',
       quantity: '',
@@ -49,6 +50,7 @@ function draftFrom(p: Product | undefined, settings: Settings, asNewBatch: boole
     category: p.category,
     brand: p.brand ?? '',
     barcode: p.barcode ?? '',
+    imageUrl: p.imageUrl ?? '',
     expiryDate: asNewBatch ? '' : p.expiryDate,
     purchaseDate: asNewBatch ? '' : (p.purchaseDate ?? ''),
     quantity: p.quantity !== null && !asNewBatch ? String(p.quantity) : '',
@@ -108,6 +110,8 @@ export function ProductForm() {
     setDraft((d) => ({
       ...d,
       barcode,
+      // The picture belongs to the scanned item; keep the current one only if the barcode is unchanged.
+      imageUrl: product?.imageUrl ?? (barcode === d.barcode ? d.imageUrl : ''),
       name: fillName ? (product?.name ?? d.name) : d.name,
       brand: fillBrand ? (product?.brand ?? d.brand) : d.brand,
       category: fillCategory && product ? product.category : d.category,

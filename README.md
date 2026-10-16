@@ -27,6 +27,12 @@ Android is the primary target. The code is iOS-compatible, but iOS has **not** b
 - **Settings**: reminders, warning period, low-stock level, theme (system/light/dark), JSON backup export, CSV export,
   validated JSON import.
 
+- **Barcode scanning**: Add Product → Scan Barcode (EAN-13/EAN-8/UPC-A/UPC-E via `expo-camera`), Open Food Facts lookup
+  with a local SQLite cache, manual-entry fallback; the barcode is never lost. Lookup never supplies an expiry date.
+- **Product pictures**: the picture URL from the lookup is stored with the product and shown as a thumbnail in the Home,
+  Inventory and Expired lists and larger on the detail screen (see below).
+- **Languages**: English and Hindi (Settings → Language), device language detected with English fallback.
+
 ## Getting started
 
 Requirements: Node 22+, npm. For Android builds: JDK 17+ and the Android SDK (`ANDROID_HOME`).
@@ -100,6 +106,22 @@ Indexes: `expiry_date`, `status`, `(status, expiry_date)`, `name`. CHECK constra
 non-negative quantity and valid status. **Calendar dates are `YYYY-MM-DD` strings** (no timezone); timestamps are ISO-8601
 UTC. Categories are text keys validated in code, so adding one needs no migration. An older app opening a newer
 database refuses to run rather than corrupting it.
+
+### Product pictures
+
+Open Food Facts returns `image_front_small_url` (fallback `image_url`); the lookup client keeps it only if it is an
+`https://` URL. Migration 3 adds `products.image_url` (nullable text) and backfills it for existing products from
+`barcode_cache.image_url` by barcode, with no network access. **Only the URL is stored, never image data.** The form
+carries the URL from the scan to the saved product; editing, quantity changes and lifecycle changes preserve it. Scanning
+a different barcode replaces it with that product's picture (or clears it); "add another batch" copies it. Backups
+(JSON) include `imageUrl`; older backups import with no picture; non-https values are dropped. CSV export is unchanged.
+
+`ProductImage` (`src/components/ProductImage.tsx`) wraps React Native's `Image`: a placeholder (category icon) is shown
+when there is no URL, while loading, and if loading fails for any reason (offline, HTTP error, corrupt data, invalid
+URL), so a missing picture never blocks the inventory and never shows another product's picture. Caching is the
+platform image cache (Android disk/memory cache; `cache: 'force-cache'` on iOS), so there is no per-row lookup and no
+repeat download while scrolling. No dependency or permission was added. Pictures are decorative in lists (the product
+name is the label); the detail picture and its placeholder have localized labels (`products:detail.image*`).
 
 ### Reminders
 

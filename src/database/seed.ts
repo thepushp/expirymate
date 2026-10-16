@@ -7,6 +7,7 @@ export function sampleProducts(today: DateString, now: Date): Product[] {
   const base = {
     brand: null,
     barcode: null,
+    imageUrl: null,
     purchaseDate: null,
     quantity: null,
     unit: null,

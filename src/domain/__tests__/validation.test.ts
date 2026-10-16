@@ -6,6 +6,7 @@ const draft = (o: Partial<ProductDraft> = {}): ProductDraft => ({
   category: 'food',
   brand: '',
   barcode: '',
+  imageUrl: '',
   expiryDate: '2026-10-20',
   purchaseDate: '',
   quantity: '',

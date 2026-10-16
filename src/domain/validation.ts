@@ -17,6 +17,7 @@ export interface ProductDraft {
   category: string;
   brand: string;
   barcode: string;
+  imageUrl: string;
   expiryDate: string;
   purchaseDate: string;
   quantity: string;
@@ -35,6 +36,15 @@ const trimOrNull = (s: string): string | null => {
   const t = s.trim();
   return t === '' ? null : t;
 };
+
+export const MAX_IMAGE_URL_LENGTH = 2000;
+
+/** Only well-formed https URLs are kept; anything else silently becomes "no image". */
+export function sanitizeImageUrl(value: string | null | undefined): string | null {
+  const s = (value ?? '').trim();
+  if (s === '' || s.length > MAX_IMAGE_URL_LENGTH || /\s/.test(s)) return null;
+  return /^https:\/\/[^/?#]+/i.test(s) ? s : null;
+}
 
 export function parseNumber(s: string): number | null {
   const t = s.trim().replace(',', '.');
@@ -114,6 +124,8 @@ export function validateDraft(draft: ProductDraft): ValidationResult {
     else errors.barcode = msg('common:validation.barcodeInvalid');
   }
 
+  const imageUrl = sanitizeImageUrl(draft.imageUrl);
+
   const offsetsError = validateReminderOffsets(draft.reminderOffsets);
   if (offsetsError) errors.reminderOffsets = offsetsError;
 
@@ -126,6 +138,7 @@ export function validateDraft(draft: ProductDraft): ValidationResult {
       category: draft.category,
       brand,
       barcode,
+      imageUrl,
       expiryDate: draft.expiryDate,
       purchaseDate,
       quantity,

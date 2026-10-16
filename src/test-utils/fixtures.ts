@@ -12,6 +12,7 @@ export function makeProduct(overrides: Partial<Product> = {}): Product {
     category: 'food',
     brand: null,
     barcode: null,
+    imageUrl: null,
     expiryDate: '2026-11-30',
     purchaseDate: null,
     quantity: null,

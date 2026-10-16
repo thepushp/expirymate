@@ -1,5 +1,9 @@
 {
-  "screen": { "product": "Product", "add": "Add product", "edit": "Edit product" },
+  "screen": {
+    "product": "Product",
+    "add": "Add product",
+    "edit": "Edit product"
+  },
   "notFound": {
     "title": "Product not found",
     "message": "It may have been deleted.",
@@ -43,7 +47,11 @@
     "scanFilled": "Filled in from the scan: {{fields}}. Please check them and add the expiry date.",
     "scanFilledNothing": "Barcode saved. Enter the product details and the expiry date."
   },
-  "fields": { "name": "name", "brand": "brand", "category": "category" },
+  "fields": {
+    "name": "name",
+    "brand": "brand",
+    "category": "category"
+  },
   "permissionPrompt": {
     "title": "Get expiry reminders?",
     "message": "ExpiryMate can notify you before items expire. Reminders are created on your phone and work without internet. Nothing is sent anywhere.",
@@ -76,7 +84,10 @@
     "offsetOnDay": "on the expiry day",
     "noOffsets": "No reminder days selected",
     "reminderAt": "{{offsets}} at {{time}}",
-    "paused": "{{summary}} (paused: reminders are off in Settings)"
+    "paused": "{{summary}} (paused: reminders are off in Settings)",
+    "imageAlt": "Picture of {{name}}",
+    "imageNone": "No picture available",
+    "imageFailed": "The picture could not be loaded"
   },
   "quantity": {
     "title": "Adjust quantity",

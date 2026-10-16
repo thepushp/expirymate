@@ -182,3 +182,57 @@ describe('migration 2 (barcode)', () => {
     expect(rows).toEqual([]);
   });
 });
+
+describe('migration 3 (product image URL)', () => {
+  const URL = 'https://images.openfoodfacts.org/images/products/301/762/042/2003/front_en.jpg';
+
+  it('upgrades a version 2 database, keeping products and reusing cached image URLs', async () => {
+    const db = createTestDb();
+    await runMigrations(db, MIGRATIONS.slice(0, 2));
+    expect(await getSchemaVersion(db)).toBe(2);
+    await db.runAsync(
+      `INSERT INTO products (id, name, category, barcode, expiry_date, created_at, updated_at) VALUES
+       ('scanned', 'Nutella', 'food', '3017620422003', '2026-12-01', 'x', 'x'),
+       ('scanned2', 'Nutella again', 'food', '3017620422003', '2026-12-09', 'x', 'x'),
+       ('uncached', 'Biscuits', 'food', '8901063010116', '2026-12-02', 'x', 'x'),
+       ('manual', 'Homemade jam', 'food', NULL, '2026-12-03', 'x', 'x')`,
+    );
+    await db.runAsync(
+      `INSERT INTO barcode_cache (barcode, provider, name, image_url, created_at, updated_at) VALUES ('3017620422003', 'openfoodfacts', 'Nutella', ?, 'x', 'x')`,
+      [URL],
+    );
+    expect(await runMigrations(db)).toBe(LATEST_VERSION);
+    expect(LATEST_VERSION).toBeGreaterThanOrEqual(3);
+
+    const repo = new ProductRepository(db);
+    const all = await repo.listAll();
+    expect(all).toHaveLength(4);
+    const byId = Object.fromEntries(all.map((p) => [p.id, p]));
+    expect(byId.scanned).toMatchObject({
+      name: 'Nutella',
+      imageUrl: URL,
+      expiryDate: '2026-12-01',
+    });
+    expect(byId.scanned2.imageUrl).toBe(URL);
+    expect(byId.uncached.imageUrl).toBeNull();
+    expect(byId.manual).toMatchObject({ name: 'Homemade jam', imageUrl: null });
+  });
+
+  it('stores, reads and preserves the image URL through edits', async () => {
+    const repo = new ProductRepository(await createMigratedTestDb());
+    const p = makeProduct({ id: 'img', imageUrl: URL, barcode: '3017620422003' });
+    await repo.insert(p);
+    expect((await repo.getById('img'))?.imageUrl).toBe(URL);
+    await repo.update({ ...p, name: 'Renamed', quantity: 3 });
+    expect(await repo.getById('img')).toMatchObject({
+      name: 'Renamed',
+      quantity: 3,
+      imageUrl: URL,
+    });
+    await repo.setQuantity('img', 1, '2026-10-16T00:00:00.000Z');
+    await repo.setStatus('img', 'consumed', '2026-10-16T00:00:00.000Z');
+    expect((await repo.getById('img'))?.imageUrl).toBe(URL);
+    await repo.insert(makeProduct({ id: 'plain' }));
+    expect((await repo.getById('plain'))?.imageUrl).toBeNull();
+  });
+});

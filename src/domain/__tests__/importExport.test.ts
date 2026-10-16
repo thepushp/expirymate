@@ -15,6 +15,30 @@ describe('backup round trip', () => {
   });
 });
 
+describe('backup and image URLs', () => {
+  const U = 'https://images.example/a.jpg';
+  const parse = (p: unknown) =>
+    parseBackup(
+      JSON.stringify({ app: 'expirymate', schemaVersion: 1, exportedAt: 'x', products: [p] }),
+      NOW,
+    );
+
+  it('round-trips the image URL', () => {
+    const products = [makeProduct({ imageUrl: U })];
+    const r = parseBackup(JSON.stringify(createBackup(products, NOW)), NOW);
+    expect(r.ok && r.value.products[0].imageUrl).toBe(U);
+  });
+
+  it('imports older backups (no imageUrl) and drops non-https URLs', () => {
+    const { imageUrl: _omit, ...legacy } = makeProduct({ id: 'legacy' });
+    const old = parse(legacy);
+    expect(old.ok && old.value.products[0].imageUrl).toBeNull();
+    const bad = parse({ ...legacy, imageUrl: 'javascript:alert(1)' });
+    expect(bad.ok && bad.value.rejected).toEqual([]);
+    expect(bad.ok && bad.value.products[0].imageUrl).toBeNull();
+  });
+});
+
 describe('parseBackup validation', () => {
   const file = (products: unknown[], extra = {}) =>
     JSON.stringify({ app: 'expirymate', schemaVersion: 1, exportedAt: 'x', products, ...extra });

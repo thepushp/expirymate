@@ -48,6 +48,8 @@ export interface Product {
   brand: string | null;
   /** Canonical GTIN (see domain/barcode.ts). Identifies the packaged product, not an individual batch. */
   barcode: string | null;
+  /** https URL of a provider-supplied picture. The image itself is never stored. */
+  imageUrl: string | null;
   expiryDate: DateString;
   purchaseDate: DateString | null;
   quantity: number | null;
@@ -71,6 +73,7 @@ export type ProductInput = Pick<
   | 'category'
   | 'brand'
   | 'barcode'
+  | 'imageUrl'
   | 'expiryDate'
   | 'purchaseDate'
   | 'quantity'

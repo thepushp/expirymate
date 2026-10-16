@@ -57,3 +57,17 @@ app showed as "blocked" with no way to allow. Now mapped to "not requested yet" 
   failing on this network; this only touches the generated, git-ignored `android/` folder.
 - Quantity is optional; a batch with quantity 0 left via "set exact quantity" stays active until marked consumed.
 - Reminder list for an item already past its reminder days still lists those days in the detail screen text.
+
+## Product pictures (2026-10-17)
+
+- Automated: `npm run check` (eslint + prettier + tsc + jest): **253 tests / 23 suites passed**, no lint or type errors.
+  New tests cover URL sanitising, migration 3 (upgrade from v2 incl. backfill from the barcode cache), repository
+  round trips, edit/quantity/lifecycle preservation, backup round trip, `ProductImage` states (none, loading, loaded,
+  error, URL change), thumbnails in Inventory/Dashboard/Expired, detail picture and labels in English and Hindi,
+  scan → form → saved URL, no-picture and offline-cache paths, and the duplicate-barcode decision never changing the
+  existing product. Image loading is simulated with `onLoad`/`onError`; no test touches the network.
+- Emulator (Pixel 4 XL AVD, arm64 release build installed over the earlier build): the app upgraded in place, the
+  existing scanned product now shows its picture on Home, Inventory and the detail screen, in Hindi.
+- NOT verified on a device: a picture failing over a real network, the no-picture placeholder visually, dark theme,
+  a physical phone. Pictures load from the Open Food Facts image CDN, which was not exercised under slow/offline
+  conditions on the emulator.

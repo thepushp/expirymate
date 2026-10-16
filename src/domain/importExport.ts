@@ -49,6 +49,7 @@ function parseProduct(raw: unknown, nowIso: string): Product | Msg {
     category: CATEGORY_KEYS.includes(str(raw.category)) ? str(raw.category) : 'other',
     brand: str(raw.brand),
     barcode: str(raw.barcode),
+    imageUrl: str(raw.imageUrl),
     expiryDate: str(raw.expiryDate),
     purchaseDate: str(raw.purchaseDate),
     quantity: str(raw.quantity),

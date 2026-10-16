@@ -11,8 +11,11 @@ import { displayUnit } from '@/i18n/labels';
 import { useFormat } from '@/i18n/useFormat';
 import { radius, spacing } from '@/theme';
 import { useTheme } from '@/theme/useTheme';
+import { ProductImage } from './ProductImage';
 import { StatusBadge } from './StatusBadge';
 import { AppText } from './Text';
+
+const THUMB_SIZE = 56;
 
 export function ProductCard({ product }: { product: Product }) {
   const { colors } = useTheme();
@@ -56,9 +59,12 @@ export function ProductCard({ product }: { product: Product }) {
         },
       ]}
     >
-      <View style={[styles.icon, { backgroundColor: colors.surfaceAlt }]}>
-        <Ionicons name={icon} size={22} color={colors.textMuted} />
-      </View>
+      <ProductImage
+        uri={product.imageUrl}
+        size={THUMB_SIZE}
+        icon={icon}
+        testID={`thumb-${product.id}`}
+      />
       <View style={styles.body}>
         <AppText variant="subheading" numberOfLines={1}>
           {product.name}
@@ -93,13 +99,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
     borderLeftWidth: 5,
-  },
-  icon: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   body: { flex: 1, gap: spacing.xs },
 });
