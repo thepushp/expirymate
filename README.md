@@ -130,7 +130,18 @@ the app refills the window. Without permission nothing is scheduled and the app 
 - **Local APK** (sideloading / testing): `npx expo prebuild --platform android`, then
   `cd android && ./gradlew assembleRelease`. Output: `android/app/build/outputs/apk/release/app-release.apk`. Expo's
   generated project signs release builds with the **debug keystore**, which is fine for testing but **not** acceptable
-  for Google Play.
+  for Google Play. This builds all four CPU architectures (about 98 MB).
+- **Smaller APK (about 35 MB, recommended for phones)**: build only `arm64-v8a`, which covers virtually all modern
+  Android phones and the arm64 emulator. No features are removed.
+
+  ```bash
+  cd android
+  export ANDROID_HOME=~/Library/Android/sdk
+  ./gradlew app:assembleRelease -x lint -x test -PreactNativeArchitectures=arm64-v8a
+  ```
+
+  It will not install on old 32-bit phones or x86 emulators; omit the flag for those.
+
 - **Play Store**: create your own upload keystore (keep it out of git; `*.keystore` is ignored), or use EAS Build
   (`npx eas-cli build --platform android --profile production`, requires a free Expo account and `eas login`) and let EAS
   manage credentials. You also need a Google Play developer account (one-time fee) to publish.
