@@ -125,6 +125,49 @@ describe('ProductForm — add', () => {
   });
 });
 
+describe('ProductForm — buying date default', () => {
+  async function fillAndSave() {
+    await fireEvent.changeText(screen.getByLabelText('Product name, required'), 'Tea');
+    await fireEvent.press(screen.getByLabelText('Groceries & food'));
+    await pickExpiry(new Date(2027, 0, 15, 12));
+    await fireEvent.press(screen.getByTestId('save-product'));
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+  }
+
+  it("defaults a new product's buying date to the device-local date, even just before midnight", async () => {
+    const { productRepo } = await renderApp(<ProductForm />, {
+      now: new Date(2026, 10, 5, 23, 59),
+    });
+    await fillAndSave();
+    expect((await productRepo.listAll())[0].purchaseDate).toBe('2026-11-05');
+  });
+
+  it('lets the user pick a different buying date', async () => {
+    const { productRepo } = await renderApp(<ProductForm />, { now: new Date(2026, 10, 5, 10) });
+    await fireEvent.changeText(screen.getByLabelText('Product name, required'), 'Tea');
+    await fireEvent.press(screen.getByLabelText('Groceries & food'));
+    await pickExpiry(new Date(2027, 0, 15, 12));
+    pickerControl.next = new Date(2026, 10, 1, 12);
+    await fireEvent.press(screen.getByTestId('purchase-date-field'));
+    await fireEvent.press(screen.getAllByTestId('date-picker-stub').at(-1)!);
+    await fireEvent.press(screen.getByTestId('save-product'));
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+    expect((await productRepo.listAll())[0].purchaseDate).toBe('2026-11-01');
+  });
+
+  it('keeps the saved buying date when editing', async () => {
+    const withDate = makeProduct({ id: 'a', category: 'food', purchaseDate: '2026-09-09' });
+    const r1 = await renderApp(<ProductForm />, {
+      products: [withDate],
+      params: { id: 'a' },
+      now: new Date(2026, 10, 5, 10),
+    });
+    await fireEvent.press(screen.getByTestId('save-product'));
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+    expect((await r1.productRepo.getById('a'))?.purchaseDate).toBe('2026-09-09');
+  });
+});
+
 describe('ProductForm — edit', () => {
   it('loads an existing product, saves changes and reschedules reminders', async () => {
     const p = makeProduct({ id: 'e1', name: 'Milk', category: 'food', expiryDate: '2026-11-20' });

@@ -26,7 +26,12 @@ import { useFormat } from '@/i18n/useFormat';
 import { spacing } from '@/theme';
 import { useTheme } from '@/theme/useTheme';
 
-function draftFrom(p: Product | undefined, settings: Settings, asNewBatch: boolean): ProductDraft {
+function draftFrom(
+  p: Product | undefined,
+  settings: Settings,
+  asNewBatch: boolean,
+  defaultPurchaseDate: string,
+): ProductDraft {
   if (!p) {
     return {
       name: '',
@@ -35,7 +40,7 @@ function draftFrom(p: Product | undefined, settings: Settings, asNewBatch: boole
       barcode: '',
       imageUrl: '',
       expiryDate: '',
-      purchaseDate: '',
+      purchaseDate: defaultPurchaseDate,
       quantity: '',
       unit: '',
       lowStockThreshold: '',
@@ -52,7 +57,7 @@ function draftFrom(p: Product | undefined, settings: Settings, asNewBatch: boole
     barcode: p.barcode ?? '',
     imageUrl: p.imageUrl ?? '',
     expiryDate: asNewBatch ? '' : p.expiryDate,
-    purchaseDate: asNewBatch ? '' : (p.purchaseDate ?? ''),
+    purchaseDate: asNewBatch ? defaultPurchaseDate : (p.purchaseDate ?? ''),
     quantity: p.quantity !== null && !asNewBatch ? String(p.quantity) : '',
     unit: p.unit ?? '',
     lowStockThreshold: p.lowStockThreshold !== null ? String(p.lowStockThreshold) : '',
@@ -75,7 +80,12 @@ export function ProductForm() {
   const editing = !!id;
 
   const [draft, setDraft] = useState<ProductDraft>(() =>
-    draftFrom(existing ?? template, app.settings, !!template && !existing),
+    draftFrom(
+      existing ?? template,
+      app.settings,
+      !!template && !existing,
+      editing ? '' : app.today,
+    ),
   );
   const [errors, setErrors] = useState<FieldErrors>({});
   const [saving, setSaving] = useState(false);
@@ -167,7 +177,13 @@ export function ProductForm() {
       } else {
         await app.addProduct(result.value);
         if (another) {
-          setDraft((d) => ({ ...d, expiryDate: '', purchaseDate: '', quantity: '', notes: '' }));
+          setDraft((d) => ({
+            ...d,
+            expiryDate: '',
+            purchaseDate: app.today,
+            quantity: '',
+            notes: '',
+          }));
           setErrors({});
           setSavedMessage(t('form.saved', { name: result.value.name }));
         } else {
