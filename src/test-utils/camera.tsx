@@ -14,6 +14,7 @@ export const cameraControl = {
   pictureUri: 'file:///cache/Camera/photo.jpg',
   pictureError: null as Error | null,
   pictures: 0,
+  pictureOptions: [] as unknown[],
   /** Barcodes "found" when a captured or chosen photo is scanned. */
   photoBarcodes: [] as { data: string; type: string }[],
   photoBarcodeError: null as Error | null,
@@ -31,6 +32,7 @@ export const cameraControl = {
     cameraControl.pictureUri = 'file:///cache/Camera/photo.jpg';
     cameraControl.pictureError = null;
     cameraControl.pictures = 0;
+    cameraControl.pictureOptions = [];
     cameraControl.photoBarcodes = [];
     cameraControl.photoBarcodeError = null;
     cameraControl.photoScans = [];
@@ -44,8 +46,9 @@ const CameraViewMock = (props: {
   const React = require('react');
   const { View } = require('react-native');
   React.useImperativeHandle(props.ref, () => ({
-    takePictureAsync: async () => {
+    takePictureAsync: async (options?: unknown) => {
       cameraControl.pictures++;
+      cameraControl.pictureOptions.push(options);
       if (cameraControl.pictureError) throw cameraControl.pictureError;
       return { uri: cameraControl.pictureUri, width: 3000, height: 4000 };
     },

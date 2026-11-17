@@ -335,7 +335,7 @@ export function ProductForm() {
             <Button
               testID="scan-product"
               title={t('form.scanProduct')}
-              icon="scan-outline"
+              icon={['barcode-outline', 'calendar-outline']}
               variant="secondary"
               onPress={() => setScanOpen(true)}
             />

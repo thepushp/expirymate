@@ -161,7 +161,8 @@ describe('parsePackaging: several dates on one pack', () => {
   it('does not put a date in two lists', () => {
     const r = parsePackaging(lines('EXP 12/2027', '22/08/2026'));
     expect(dates(r.expiry)).toEqual(['2027-12-31']);
-    expect(dates(r.unlabeled)).toEqual(['2026-08-22']);
+    expect(dates(r.manufacturing)).toEqual(['2026-08-22']); // inferred, see "dates with no label"
+    expect(dates(r.unlabeled)).toEqual([]);
   });
 
   it('puts unlabelled dates only in `unlabeled`, never in expiry', () => {
@@ -289,5 +290,172 @@ describe('parseDateToken', () => {
   });
   it('maps two-digit years to 20xx', () => {
     expect(parseDateToken('22/11/26')?.date).toBe('2026-11-22');
+  });
+});
+
+describe('parsePackaging: dates with no label (order on the pack)', () => {
+  const inferred = (r: ReturnType<typeof parsePackaging>) => ({
+    mfg: dates(r.manufacturing),
+    exp: dates(r.expiry),
+    rest: dates(r.unlabeled),
+  });
+
+  it('reads two unlabelled dates as manufacturing first, expiry second, and asks for verification', () => {
+    const r = parsePackaging(lines('22/08/2026', '22/08/2027'));
+    expect(inferred(r)).toEqual({ mfg: ['2026-08-22'], exp: ['2027-08-22'], rest: [] });
+    expect(r.manufacturing[0]).toMatchObject({ confidence: 'verify', note: 'order' });
+    expect(r.expiry[0]).toMatchObject({ confidence: 'verify', note: 'order' });
+  });
+
+  it('works for two dates on one line, month/year dates and two-digit years', () => {
+    expect(inferred(parsePackaging(lines('22/08/2026   22/08/2027')))).toMatchObject({
+      mfg: ['2026-08-22'],
+      exp: ['2027-08-22'],
+    });
+    expect(inferred(parsePackaging(lines('08/2026  08/2027')))).toMatchObject({
+      mfg: ['2026-08-01'],
+      exp: ['2027-08-31'],
+    });
+    expect(inferred(parsePackaging(lines('08/25 08/26')))).toMatchObject({
+      mfg: ['2025-08-01'],
+      exp: ['2026-08-31'],
+    });
+  });
+
+  it('is not fooled by a price printed between the dates', () => {
+    const r = parsePackaging(lines('22/08/2026', 'MRP Rs 12.50', '22/08/2027'));
+    expect(inferred(r)).toMatchObject({ mfg: ['2026-08-22'], exp: ['2027-08-22'] });
+  });
+
+  it('does not guess when the first date is the later one', () => {
+    const r = parsePackaging(lines('22/08/2027', '22/08/2026'));
+    expect(inferred(r)).toEqual({ mfg: [], exp: [], rest: ['2027-08-22', '2026-08-22'] });
+  });
+
+  it('does not guess among three or more unlabelled dates, or from a single one', () => {
+    expect(inferred(parsePackaging(lines('01/01/2026', '01/02/2026', '01/03/2026'))).exp).toEqual(
+      [],
+    );
+    expect(inferred(parsePackaging(lines('22/08/2026')))).toEqual({
+      mfg: [],
+      exp: [],
+      rest: ['2026-08-22'],
+    });
+  });
+
+  it('completes a pair when only one date has a label', () => {
+    const afterMfg = parsePackaging(lines('MFG 22/08/2026', '22/08/2027'));
+    expect(inferred(afterMfg)).toMatchObject({ mfg: ['2026-08-22'], exp: ['2027-08-22'] });
+    expect(afterMfg.expiry[0]).toMatchObject({ confidence: 'verify', note: 'order' });
+    const beforeExp = parsePackaging(lines('22/08/2026', 'EXP 22/08/2027'));
+    expect(inferred(beforeExp)).toMatchObject({ mfg: ['2026-08-22'], exp: ['2027-08-22'] });
+    expect(beforeExp.expiry[0].note).toBeUndefined(); // the printed one is left as printed
+  });
+
+  it('never overrides labelled dates', () => {
+    const r = parsePackaging(lines('MFG 22/08/2026', 'EXP 22/11/2026', '30/12/2027'));
+    expect(inferred(r)).toEqual({ mfg: ['2026-08-22'], exp: ['2026-11-22'], rest: ['2027-12-30'] });
+  });
+});
+
+describe('parsePackaging: shelf life printed on the pack', () => {
+  const expiryOf = (...texts: string[]) => parsePackaging(lines(...texts)).expiry[0];
+
+  it('adds "best before N months" to the manufacturing date, flagged for verification', () => {
+    const e = expiryOf('MFG 22/08/2026', 'Best before 12 months from the date of manufacture');
+    expect(e).toMatchObject({
+      date: '2027-08-22',
+      confidence: 'verify',
+      note: 'shelfLife',
+      shelfLife: { amount: 12, unit: 'months' },
+    });
+  });
+
+  it.each([
+    ['USE WITHIN 2 YEARS', '2028-08-22'],
+    ['BEST BEFORE 18 MONTHS FROM MFG', '2028-02-22'],
+    ['SHELF LIFE: 6 MONTHS', '2027-02-22'],
+    ['BEST BEFORE 90 DAYS FROM PACKING', '2026-11-20'],
+    ['Best before 2 weeks from manufacture', '2026-09-05'],
+    ['EXPIRES IN 12 MONTHS', '2027-08-22'],
+    ['12 MONTHS FROM THE DATE OF MANUFACTURE', '2027-08-22'],
+  ])('%s', (phrase, expected) => {
+    expect(expiryOf('MFG 22/08/2026', phrase)?.date).toBe(expected);
+  });
+
+  it('finds the phrase even when the OCR splits it over several lines', () => {
+    expect(expiryOf('MFG 22/08/2026', 'BEST BEFORE', '12 MONTHS', 'FROM MFG')?.date).toBe(
+      '2027-08-22',
+    );
+  });
+
+  it('works from a packed-on date too', () => {
+    expect(expiryOf('PKD 22/08/2026', 'Best before 6 months from packing')?.date).toBe(
+      '2027-02-22',
+    );
+  });
+
+  it('for a month/year manufacturing date takes the earliest possible expiry', () => {
+    expect(expiryOf('MFG 08/2026', 'BEST BEFORE 12 MONTHS FROM MFG')?.date).toBe('2027-08-01');
+  });
+
+  it('exposes the shelf life even when no manufacturing date was read, and calculates nothing', () => {
+    const r = parsePackaging(lines('Best before 12 months from manufacture'));
+    expect(r.shelfLife).toEqual({ amount: 12, unit: 'months' });
+    expect(r.expiry).toEqual([]);
+  });
+
+  it('never overrides a printed expiry date', () => {
+    const r = parsePackaging(lines('MFG 22/08/2026', 'EXP 22/11/2026', 'Best before 12 months'));
+    expect(dates(r.expiry)).toEqual(['2026-11-22']);
+    expect(r.expiry[0].note).toBeUndefined();
+  });
+
+  it('does not calculate from several competing manufacturing dates', () => {
+    const r = parsePackaging(lines('MFG 22/08/2026', 'MFG 23/08/2026', 'Best before 12 months'));
+    expect(r.expiry).toEqual([]);
+  });
+
+  it.each([
+    'Warranty 12 months',
+    'BEST BEFORE 0 MONTHS',
+    'BEST BEFORE 99 MONTHS',
+    'BEST BEFORE 22/12/2027',
+  ])('ignores "%s"', (phrase) => {
+    expect(parsePackaging(lines('MFG 22/08/2026', phrase)).shelfLife).toBeNull();
+  });
+});
+
+describe('parsePackaging: code-like text as a batch number', () => {
+  const batchOf = (...texts: string[]) => parsePackaging(lines(...texts)).batch;
+
+  it('takes an unlabelled letter+digit code, flagged for verification', () => {
+    expect(batchOf('22/08/2026', '22/08/2027', 'B2209A')).toEqual([
+      { value: 'B2209A', confidence: 'verify' },
+    ]);
+    expect(batchOf('AB12345')).toEqual([{ value: 'AB12345', confidence: 'verify' }]);
+  });
+
+  it('prefers a code printed next to the dates', () => {
+    expect(batchOf('XYZ123', 'EXP 22/11/2026 B77Q1')[0].value).toBe('B77Q1');
+  });
+
+  it('never lets a guess beat a labelled batch number', () => {
+    expect(batchOf('LOT: K2209', 'AB12345')).toEqual([{ value: 'K2209', confidence: 'high' }]);
+  });
+
+  it.each([
+    ['3017620422003'], // barcode
+    ['10012345000123'], // FSSAI licence
+    ['411001'], // PIN code
+    ['500G'],
+    ['250ML'],
+    ['RS62'],
+    ['FSSAI LIC NO 10012345000123'],
+    ['PH 1800123456'],
+    ['EXP'],
+    ['WWW.EXAMPLE.COM'],
+  ])('does not mistake %s for a batch number', (text) => {
+    expect(batchOf(text)).toEqual([]);
   });
 });

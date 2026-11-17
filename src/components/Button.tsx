@@ -19,12 +19,14 @@ import { AppText } from './Text';
  * ghost: low emphasis text action. danger: destructive, deliberately quiet.
  */
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost';
+type IconName = keyof typeof Ionicons.glyphMap;
 
 interface Props {
   title: string;
   onPress: () => void;
   variant?: Variant;
-  icon?: keyof typeof Ionicons.glyphMap;
+  /** One icon, or several shown side by side (e.g. a barcode and a calendar for a scan that reads both). */
+  icon?: IconName | IconName[];
   disabled?: boolean;
   loading?: boolean;
   accessibilityLabel?: string;
@@ -51,6 +53,7 @@ export function Button({
     ghost: { bg: 'transparent', fg: colors.primary, border: 'transparent' },
   }[variant];
   const inactive = disabled || loading;
+  const icons = Array.isArray(icon) ? icon : icon ? [icon] : [];
   return (
     <Pressable
       testID={testID}
@@ -76,9 +79,9 @@ export function Button({
       <View style={styles.row}>
         {loading ? (
           <ActivityIndicator color={palette.fg} />
-        ) : icon ? (
-          <Ionicons name={icon} size={20} color={palette.fg} />
-        ) : null}
+        ) : (
+          icons.map((name) => <Ionicons key={name} name={name} size={20} color={palette.fg} />)
+        )}
         <AppText variant="subheading" color={palette.fg}>
           {title}
         </AppText>

@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -20,13 +20,22 @@ import { Collapsible } from '@/components/Collapsible';
 import { AppText } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { normalizeBarcode, SCANNER_FORMATS } from '@/domain/barcode';
-import { parsePackaging } from '@/domain/expiryScan/parse';
+import {
+  addFrame,
+  createAccumulator,
+  isStable,
+  resolveFrames,
+} from '@/domain/expiryScan/accumulate';
+import { parseFrame } from '@/domain/expiryScan/parse';
+import type { ParsedPackaging } from '@/domain/expiryScan/types';
 import { useApp } from '@/features/app/AppProvider';
 import { useFormat } from '@/i18n/useFormat';
-import { OcrError, readPackaging } from '@/services/ocr';
+import { discardTempImage, OcrError, readPackaging } from '@/services/ocr';
 import { radius, spacing } from '@/theme';
 import { useTheme } from '@/theme/useTheme';
+import { autoScanConfig } from './autoScan';
 import { BarcodeCard, type BarcodeLookup } from './BarcodeCard';
+import { LiveFindings } from './LiveFindings';
 import { ReviewStep } from './ReviewStep';
 import {
   applyLookup,
@@ -74,6 +83,9 @@ function Body({ onClose, onUse }: Omit<Props, 'visible'>) {
   const [phase, setPhase] = useState<Phase>({ name: 'capture' });
   const [lookup, setLookup] = useState<BarcodeLookup | null>(null);
   const [torch, setTorch] = useState(false);
+  const [live, setLive] = useState<ParsedPackaging | null>(null);
+  const [paused, setPaused] = useState(false);
+  const [autoOff, setAutoOff] = useState(false);
   const [manual, setManual] = useState('');
   const [manualError, setManualError] = useState<string | undefined>();
   const camera = useRef<CameraView>(null);
@@ -82,6 +94,8 @@ function Body({ onClose, onUse }: Omit<Props, 'visible'>) {
   const lookupId = useRef(0);
   /** True while a barcode is held, so repeated detections of the same code do nothing. */
   const barcodeLocked = useRef(false);
+  /** What the camera frames have agreed on so far. Reset by "Scan again". */
+  const acc = useRef(createAccumulator());
 
   const runLookup = useCallback(
     async (code: string, forceRefresh = false) => {
@@ -136,6 +150,21 @@ function Body({ onClose, onUse }: Omit<Props, 'visible'>) {
     adoptBarcode(normalized.code);
   };
 
+  /** Shows the review built from everything the frames agreed on. */
+  const goReview = (resolved: ParsedPackaging) => {
+    const review = buildReview(resolved);
+    const empty =
+      review.expiry.value === '' &&
+      review.expiryOptions.length === 0 &&
+      review.manufacturing.value === '' &&
+      review.manufacturingOptions.length === 0 &&
+      review.otherDates.length === 0 &&
+      review.batch.value === '' &&
+      review.name.value === '';
+    setPhase({ name: 'review', review, empty });
+  };
+
+  /** A photo the user chose to take or pick: read it once, add it to what the live frames saw, and review. */
   const read = async (uri: string) => {
     const id = ++requestId.current;
     setPhase({ name: 'reading' });
@@ -147,16 +176,8 @@ function Body({ onClose, onUse }: Omit<Props, 'visible'>) {
         const normalized = normalizeBarcode(barcode.data, barcode.type);
         if (normalized.ok) adoptBarcode(normalized.code);
       }
-      const review = buildReview(parsePackaging(lines));
-      const empty =
-        review.expiry.value === '' &&
-        review.expiryOptions.length === 0 &&
-        review.manufacturing.value === '' &&
-        review.manufacturingOptions.length === 0 &&
-        review.otherDates.length === 0 &&
-        review.batch.value === '' &&
-        review.name.value === '';
-      setPhase({ name: 'review', review, empty });
+      addFrame(acc.current, parseFrame(lines));
+      goReview(resolveFrames(acc.current));
     } catch (e) {
       if (id !== requestId.current) return;
       setPhase({ name: 'error', reason: e instanceof OcrError ? e.reason : 'failed' });
@@ -204,6 +225,9 @@ function Body({ onClose, onUse }: Omit<Props, 'visible'>) {
   const scanAgain = () => {
     requestId.current++;
     busy.current = false;
+    acc.current = createAccumulator();
+    setLive(null);
+    setPaused(false);
     setPhase({ name: 'capture' });
   };
 
@@ -251,11 +275,64 @@ function Body({ onClose, onUse }: Omit<Props, 'visible'>) {
   };
 
   const useBarcodeOnly = () => {
-    const empty = buildReview(parsePackaging([]));
+    const empty = buildReview(resolveFrames(createAccumulator()));
     finish(toResult(lookup?.status === 'found' ? applyLookup(empty, lookup.product) : empty));
   };
 
   const granted = permission?.granted === true;
+
+  // Hands-free reading: while the camera is up, read a small photo every moment and stop as soon as the
+  // expiry date has been seen twice. Blurred frames are outvoted by the clear ones (see accumulate.ts).
+  const latest = useRef({ goReview, adoptBarcode });
+  useEffect(() => {
+    latest.current = { goReview, adoptBarcode };
+  });
+  const scanning = phase.name === 'capture' && granted && !paused && !autoOff;
+  useEffect(() => {
+    if (!autoScanConfig.enabled || !scanning) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let failures = 0;
+    const frame = async () => {
+      if (cancelled || busy.current || !camera.current) return;
+      busy.current = true;
+      try {
+        const photo = await camera.current.takePictureAsync({
+          quality: 0.5,
+          skipProcessing: true,
+          shutterSound: false,
+        });
+        if (cancelled) {
+          discardTempImage(photo.uri); // the user moved on while the photo was being taken
+          return;
+        }
+        const { lines } = await readPackaging(photo.uri, { findBarcode: false }); // also deletes the photo
+        if (cancelled) return;
+        failures = 0;
+        addFrame(acc.current, parseFrame(lines));
+        const resolved = resolveFrames(acc.current);
+        setLive(resolved);
+        if (isStable(resolved)) latest.current.goReview(resolved);
+        else if (acc.current.frames >= autoScanConfig.maxFrames) setPaused(true);
+      } catch (e) {
+        if (cancelled) return; // the scanner was closed while this frame was still being read
+        if (e instanceof OcrError && e.reason === 'unavailable') setAutoOff(true);
+        else if (++failures >= autoScanConfig.maxFailures) setAutoOff(true);
+      } finally {
+        busy.current = false;
+      }
+    };
+    const tick = async () => {
+      await frame();
+      if (!cancelled) timer = setTimeout(tick, autoScanConfig.intervalMs);
+    };
+    timer = setTimeout(tick, autoScanConfig.intervalMs);
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [scanning]);
+
   const canAsk = permission?.canAskAgain !== false;
   const lookupProps = {
     onRetry: () => lookup && void runLookup(lookup.code, true),
@@ -312,13 +389,41 @@ function Body({ onClose, onUse }: Omit<Props, 'visible'>) {
           ) : null}
 
           {lookup ? <BarcodeCard lookup={lookup} showExpiryNote {...lookupProps} /> : null}
-          {granted ? <AppText muted>{t('details.instructions')}</AppText> : null}
+          {granted ? (
+            <AppText muted accessibilityLiveRegion="polite" testID="scan-hint">
+              {paused
+                ? t('details.paused')
+                : autoScanConfig.enabled && !autoOff
+                  ? t('details.instructionsAuto')
+                  : t('details.instructions')}
+            </AppText>
+          ) : null}
+          {live ? <LiveFindings parsed={live} /> : null}
 
+          {live && hasFindings(live) ? (
+            <Button
+              testID="scan-review-now"
+              title={t('details.reviewNow')}
+              onPress={() => goReview(resolveFrames(acc.current))}
+            />
+          ) : null}
+          {paused ? (
+            <Button
+              testID="scan-resume"
+              title={t('details.resume')}
+              variant="secondary"
+              onPress={() => {
+                acc.current = createAccumulator();
+                setPaused(false);
+              }}
+            />
+          ) : null}
           {granted ? (
             <Button
               testID="scan-details-capture"
               title={t('details.take')}
               icon="camera-outline"
+              variant={live && hasFindings(live) ? 'secondary' : 'primary'}
               onPress={() => void takePhoto()}
             />
           ) : null}
@@ -429,6 +534,17 @@ function Body({ onClose, onUse }: Omit<Props, 'visible'>) {
         />
       ) : null}
     </View>
+  );
+}
+
+/** Whether the frames have found anything worth showing the user. */
+function hasFindings(p: ParsedPackaging): boolean {
+  return !!(
+    p.name ||
+    p.expiry.length ||
+    p.manufacturing.length ||
+    p.batch.length ||
+    p.unlabeled.length
   );
 }
 

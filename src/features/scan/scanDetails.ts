@@ -22,6 +22,11 @@ export interface ScanResult {
   product: ProductMetadata | null;
 }
 
+/** Why a pre-filled date is only a suggestion, shown under the field. */
+export type ReviewNote =
+  | { kind: 'order' }
+  | { kind: 'shelfLife'; amount: number; unit: 'days' | 'weeks' | 'months' | 'years' };
+
 export interface ReviewField {
   value: string;
   /** How sure the scan was about `value` (before any user edit). */
@@ -30,6 +35,7 @@ export interface ReviewField {
   confirmed: boolean;
   /** The user typed or picked this value themselves. */
   manual: boolean;
+  note?: ReviewNote;
 }
 
 export interface OtherDate {
@@ -68,6 +74,11 @@ function swapped(c: DateCandidate): DateCandidate | null {
   return parseDate(date) ? { ...c, date } : null;
 }
 
+function noteOf(c: DateCandidate): ReviewNote | undefined {
+  if (c.note === 'shelfLife' && c.shelfLife) return { kind: 'shelfLife', ...c.shelfLife };
+  return c.note === 'order' ? { kind: 'order' } : undefined;
+}
+
 /** One candidate is pre-filled (and flagged if unsure). Competing readings are never settled for the user. */
 function dateField(list: DateCandidate[]): { field: ReviewField; options: DateCandidate[] } {
   if (list.length === 0) return { field: EMPTY, options: [] };
@@ -83,6 +94,7 @@ function dateField(list: DateCandidate[]): { field: ReviewField; options: DateCa
       confidence: c.confidence,
       confirmed: c.confidence === 'high',
       manual: false,
+      note: noteOf(c),
     },
     options: [],
   };

@@ -29,13 +29,12 @@ Android is the primary target. The code is iOS-compatible, but iOS has **not** b
 
 - **Barcode scanning**: Add Product → Scan Barcode (EAN-13/EAN-8/UPC-A/UPC-E via `expo-camera`), Open Food Facts lookup
   with a local SQLite cache, manual-entry fallback; the barcode is never lost. Lookup never supplies an expiry date.
-- **Scan product** (one scanner for barcode and dates): Add Product → Scan product. The live camera reads a retail
-  barcode by itself (EAN-13/EAN-8/UPC-A/UPC-E) and starts the Open Food Facts lookup in the background; one photo
-  (or a gallery pick) reads the printed dates and batch number. Both end on a single review screen. Text is read **on
-  the phone** with Google ML Kit, so it works offline and nothing is uploaded. Product name, brand, expiry,
-  manufacturing date and batch show _High confidence / Needs verification / Not detected_ badges and are all editable;
-  "Use barcode only" skips the photo. Competing or ambiguous dates are never picked automatically, and the expiry is
-  never calculated from a manufacturing date (see below). Typing a barcode by hand is still available.
+- **Scan product** (one scanner for barcode and dates, hands-free): Add Product → Scan product. Hold the pack in
+  front of the camera. A retail barcode (EAN-13/EAN-8/UPC-A/UPC-E) is read live and the Open Food Facts lookup starts in
+  the background; the printed date, batch and name are read from small photos taken every moment (see below), and the
+  review screen appears by itself once the expiry date has been seen twice. "Take photo" and the gallery stay as a
+  backup. Text is read **on the phone** with Google ML Kit, so it works offline and nothing is uploaded; every
+  temporary photo is deleted straight after it is read. Typing a barcode by hand and "Use barcode only" still work.
 - **Product pictures**: the picture URL from the lookup is stored with the product and shown as a thumbnail in the Home,
   Inventory and Expired lists and larger on the detail screen (see below).
 - **Languages**: English and Hindi (Settings → Language), device language detected with English fallback.
@@ -132,6 +131,23 @@ text, but never over something the user typed.
   `|` and `\` are accepted for a slash because OCR engines return them (seen on a real run), but such dates are flagged.
 - `05/06/2027` is read day-first and flagged; both readings are offered. Month/year dates run to the last day of the
   month for an expiry and start on the first day for a manufacturing date.
+- **Guesses are always suggestions.** These are pre-filled with a "Needs verification" badge, a note saying how they
+  were worked out, and "Use these details" stays disabled until the user taps "Looks right":
+  - two unlabelled dates: the earlier-printed one is the manufacturing date and the later is the expiry (only when
+    the first is the earlier date; with a single labelled date, one unlabelled date completes the pair);
+  - an expiry worked out from a manufacturing date plus a printed shelf life ("best before 12 months from
+    manufacture", "use within 2 years", "shelf life 6 months", 90 days...). Without a printed expiry only; for a
+    month/year manufacturing date the earliest possible expiry is used;
+  - an unlabelled letters+digits code as the batch number (never a barcode, FSSAI/PIN/phone number, weight or price);
+  - a printed expiry is never overridden by any guess, and three or more unlabelled dates are never guessed from.
+- **Blurred or glary frames:** the camera cannot measure blur, so every frame is read and the readings are _voted_
+  (`domain/expiryScan/accumulate.ts`). A reading seen in two frames is trusted; one-off garbage from a blurred frame is
+  dropped once something has repeated. A heavily blurred pack that never gives a repeatable reading still needs a
+  steadier hand, more light (the torch button) or the manual photo.
+- Hands-free reading uses `takePictureAsync` every ~1.1 s (quality 0.5, no processing, silent where the OS allows),
+  because `expo-camera` offers no live video frames. It stops after 40 frames (battery) with a "Keep reading" button,
+  and gives up quietly after 3 camera failures or if text reading is unavailable. Tuning lives in
+  `src/features/scan/autoScan.ts`.
 - Migration 4 adds nullable `manufacturing_date` and `batch_number`; backup files are version 2 and version 1 files
   still import.
 - **Needs a development/release build.** The OCR library is native code, so Expo Go cannot run this feature. Build with

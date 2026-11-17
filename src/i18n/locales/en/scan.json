@@ -85,7 +85,19 @@
       "asExpiry": "Use as expiry",
       "asManufacturing": "Use as manufacturing",
       "use": "Use these details",
-      "again": "Scan again"
+      "again": "Scan again",
+      "noteOrder": "Guessed from the order of the dates on the pack: the first is usually the manufacturing date and the second the expiry date. Please check.",
+      "noteShelfLife": "Worked out from the manufacturing date plus the {{amount}} {{unit}} printed on the pack. Please check.",
+      "unit": {
+        "days_one": "day",
+        "days_other": "days",
+        "weeks_one": "week",
+        "weeks_other": "weeks",
+        "months_one": "month",
+        "months_other": "months",
+        "years_one": "year",
+        "years_other": "years"
+      }
     },
     "badge": {
       "high": "High confidence",
@@ -101,6 +113,14 @@
     },
     "barcodeOnly": "Use barcode only",
     "removeBarcode": "Remove",
-    "manualToggle": "Type the barcode instead"
+    "manualToggle": "Type the barcode instead",
+    "instructionsAuto": "Hold the barcode and the printed date in view. It reads by itself, so there is no need to tap. Use “Take photo” only if it does not pick something up.",
+    "paused": "Paused to save battery.",
+    "resume": "Keep reading",
+    "reviewNow": "Review what was found",
+    "live": {
+      "title": "Found so far",
+      "several": "more than one date"
+    }
   }
 }

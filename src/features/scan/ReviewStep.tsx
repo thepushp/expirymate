@@ -141,6 +141,16 @@ export function ReviewStep({
           onChange={(v) => setDate(key, v)}
           clearable
         />
+        {field.value !== '' && field.note && !field.manual ? (
+          <AppText variant="caption" muted testID={`note-${key}`}>
+            {field.note.kind === 'order'
+              ? t('details.review.noteOrder')
+              : t('details.review.noteShelfLife', {
+                  amount: field.note.amount,
+                  unit: t(`details.review.unit.${field.note.unit}`, { count: field.note.amount }),
+                })}
+          </AppText>
+        ) : null}
         {field.value !== '' && !field.confirmed ? (
           <View style={styles.row}>
             <Button

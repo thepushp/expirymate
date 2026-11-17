@@ -111,3 +111,23 @@ app showed as "blocked" with no way to allow. Now mapped to "not requested yet" 
 - NOT verified: a real barcode in front of a real camera (the emulator's virtual scene has none; live detection is
   covered only by the unit tests), barcode-from-photo (limited by `expo-camera`, see README), iOS, real phones, Hindi on a
   device.
+
+## Hands-free scanner and smarter reading (2026-11-17)
+
+- Added: automatic frame reading with multi-frame voting (no "Take photo" needed; button kept as a backup), live
+  "Found so far" card, unlabelled two-date inference (first = manufacturing, second = expiry), expiry calculated from
+  a printed shelf life, unlabelled code-like text as a batch guess, product name from packaging text voted across frames,
+  and a barcode + calendar icon on the Scan product button. Every guess is flagged "Needs verification" with a note and
+  needs "Looks right" before it can be used.
+- Changed rule, on request: earlier the parser never inferred a date; it now suggests, never silently chooses.
+- Automated: `npm run check`: **499 tests / 30 suites passed**. New: parser rules (order, shelf life, codes), accumulator
+  (votes, blurred frames, cross-frame combining), hands-free flows (auto-review, live card, blurred outvoted, pause and
+  resume, OCR unavailable, camera failures, no background reading after review/close, "Scan again" forgets old frames).
+- Android emulator, **release build** (JavaScript bundled; the dev-server build kept serving a stale bundle, so it was not
+  used): the Scan product button shows the barcode and calendar icons; opening the scanner shows the hands-free
+  instruction; the repeating capture ran for the full 40 frames with the camera preview staying live, then paused with
+  "Paused to save battery" and a "Keep reading" button; a gallery photo of the packaging still gave name, expiry (high
+  confidence) and manufacturing date (needs verification) with the new parser. Nothing was saved.
+- NOT verified: hands-free reading with real text in front of a real camera (the emulator's virtual scene has none),
+  that every temporary frame is deleted on a device (cache not inspectable on a production build; covered by unit
+  tests), preview flicker or slowness from repeated `takePictureAsync` on real phones, battery use, iOS.

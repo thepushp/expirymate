@@ -1,5 +1,15 @@
 import '@testing-library/react-native';
 
+import { autoScanConfig } from '@/features/scan/autoScan';
+
+// Hands-free reading is off unless a test turns it on, so other tests stay deterministic.
+beforeEach(() => {
+  autoScanConfig.enabled = false;
+  autoScanConfig.intervalMs = 5;
+  autoScanConfig.maxFrames = 40;
+  autoScanConfig.maxFailures = 3;
+});
+
 jest.mock('expo-router', () => require('./router').expoRouterMock);
 jest.mock(
   'react-native-safe-area-context',

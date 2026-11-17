@@ -1,6 +1,6 @@
 import React from 'react';
 import { Alert } from 'react-native';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 
 import { cameraControl } from '@/test-utils/camera';
 import { createFakeProvider } from '@/test-utils/fakeProvider';
@@ -35,6 +35,10 @@ describe('Add product: Scan expiry details', () => {
     expect(screen.getByText('Scan product')).toBeTruthy();
     expect(screen.queryByText('Scan barcode')).toBeNull();
     expect(screen.queryByText('Scan expiry details')).toBeNull();
+    // The button's icons say it reads both a barcode and a date.
+    const button = within(screen.getByTestId('scan-product'));
+    expect(button.getByText('icon:barcode-outline')).toBeTruthy();
+    expect(button.getByText('icon:calendar-outline')).toBeTruthy();
     screen.unmount();
     await renderApp(<ProductForm />, {
       products: [makeProduct({ id: 'e' })],

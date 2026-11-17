@@ -58,11 +58,33 @@ describe('buildReview', () => {
   });
 
   it('reports "not detected" when no expiry is printed, and lists other dates for the user', () => {
-    const r = review('MFG 08/2026', '30/12/2027');
+    const r = review('Fresh milk', '30/12/2027');
     expect(r.expiry.value).toBe('');
     expect(badgeOf(r.expiry)).toBe('none');
     expect(r.otherDates.map((d) => d.date)).toEqual(['2027-12-30']);
     expect(problemOf(r)).toBeNull(); // the expiry can be entered on the form afterwards
+  });
+
+  it('pre-fills a date guessed from the order on the pack, but only after the user confirms it', () => {
+    const r = review('MFG 08/2026', '30/12/2027');
+    expect(r.expiry.value).toBe('2027-12-30');
+    expect(badgeOf(r.expiry)).toBe('verify');
+    expect(r.expiry.note).toEqual({ kind: 'order' });
+    expect(problemOf(r)).toBe('confirm');
+    expect(problemOf({ ...r, expiry: confirmField(r.expiry) })).toBeNull();
+  });
+
+  it('explains an expiry calculated from a printed shelf life, and still asks for confirmation', () => {
+    const r = review('MFG 22/08/2026', 'Best before 12 months from manufacture');
+    expect(r.expiry.value).toBe('2027-08-22');
+    expect(r.expiry.note).toEqual({ kind: 'shelfLife', amount: 12, unit: 'months' });
+    expect(problemOf(r)).toBe('confirm');
+  });
+
+  it('turns a code-like batch guess into a "needs verification" field', () => {
+    const r = review('22/08/2026', '22/08/2027', 'B2209A');
+    expect(r.batch.value).toBe('B2209A');
+    expect(badgeOf(r.batch)).toBe('verify');
   });
 
   it('copes with nothing readable at all', () => {
