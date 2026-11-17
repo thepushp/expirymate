@@ -53,6 +53,10 @@ export interface Product {
   imageUrl: string | null;
   expiryDate: DateString;
   purchaseDate: DateString | null;
+  /** Printed manufacturing / packed-on date. Never used to calculate the expiry date. */
+  manufacturingDate: DateString | null;
+  /** Printed batch or lot number. */
+  batchNumber: string | null;
   quantity: number | null;
   unit: string | null;
   lowStockThreshold: number | null;
@@ -77,6 +81,8 @@ export type ProductInput = Pick<
   | 'imageUrl'
   | 'expiryDate'
   | 'purchaseDate'
+  | 'manufacturingDate'
+  | 'batchNumber'
   | 'quantity'
   | 'unit'
   | 'lowStockThreshold'
@@ -120,4 +126,5 @@ export const MAX_REMINDER_OFFSETS = 5;
 export const MAX_REMINDER_DAYS = 365;
 export const OVERDUE_REPEAT_INTERVAL_DAYS = 3;
 export const OVERDUE_REPEAT_MAX = 2;
+export const MAX_BATCH_LENGTH = 50;
 export const MAX_QUANTITY = 1_000_000;

@@ -15,6 +15,8 @@ export function makeProduct(overrides: Partial<Product> = {}): Product {
     imageUrl: null,
     expiryDate: '2026-11-30',
     purchaseDate: null,
+    manufacturingDate: null,
+    batchNumber: null,
     quantity: null,
     unit: null,
     lowStockThreshold: null,

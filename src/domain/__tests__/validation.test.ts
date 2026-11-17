@@ -9,6 +9,8 @@ const draft = (o: Partial<ProductDraft> = {}): ProductDraft => ({
   imageUrl: '',
   expiryDate: '2026-10-20',
   purchaseDate: '',
+  manufacturingDate: '',
+  batchNumber: '',
   quantity: '',
   unit: '',
   lowStockThreshold: '',
@@ -88,5 +90,35 @@ describe('lifecycle and quantity', () => {
     expect(consumeQuantity({ quantity: null }, 1).ok).toBe(false);
     expect(setQuantity(-1).ok).toBe(false);
     expect(setQuantity(4)).toEqual({ ok: true, quantity: 4, depleted: false });
+  });
+});
+
+describe('validateDraft: manufacturing date and batch number', () => {
+  it('treats empty values as null', () => {
+    const r = validateDraft(draft());
+    expect(r.ok && r.value.manufacturingDate).toBeNull();
+    expect(r.ok && r.value.batchNumber).toBeNull();
+  });
+
+  it('keeps trimmed values', () => {
+    const r = validateDraft(
+      draft({
+        manufacturingDate: '2026-08-22',
+        batchNumber: '  AB12345 ',
+        expiryDate: '2026-11-22',
+      }),
+    );
+    expect(r.ok && r.value.manufacturingDate).toBe('2026-08-22');
+    expect(r.ok && r.value.batchNumber).toBe('AB12345');
+  });
+
+  it.each([
+    [{ manufacturingDate: '2026-02-30' }, 'manufacturingDate'],
+    [{ manufacturingDate: '2026-10-25' }, 'manufacturingDate'], // after the 2026-10-20 expiry
+    [{ batchNumber: 'X'.repeat(51) }, 'batchNumber'],
+  ])('rejects %j', (o, field) => {
+    const r = validateDraft(draft(o));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(Object.keys(r.errors)).toContain(field);
   });
 });

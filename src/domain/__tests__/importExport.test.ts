@@ -100,3 +100,32 @@ describe('CSV', () => {
     expect(lines[1]).toContain('"Milk, whole"');
   });
 });
+
+describe('backup: manufacturing date and batch number', () => {
+  it('round-trips both fields and writes backup version 2', () => {
+    const products = [makeProduct({ manufacturingDate: '2026-08-22', batchNumber: 'AB12345' })];
+    const file = createBackup(products, NOW);
+    expect(file.schemaVersion).toBe(2);
+    const r = parseBackup(JSON.stringify(file), NOW);
+    expect(r.ok && r.value.products).toEqual(products);
+  });
+
+  it('still imports version 1 backups, with both fields empty', () => {
+    const { manufacturingDate: _m, batchNumber: _b, ...legacy } = makeProduct({ id: 'old' });
+    const r = parseBackup(
+      JSON.stringify({ app: 'expirymate', schemaVersion: 1, exportedAt: 'x', products: [legacy] }),
+      NOW,
+    );
+    expect(r.ok && r.value.rejected).toEqual([]);
+    expect(r.ok && r.value.products[0]).toMatchObject({
+      manufacturingDate: null,
+      batchNumber: null,
+    });
+  });
+
+  it('adds both columns to the CSV export', () => {
+    const csv = toCsv([makeProduct({ manufacturingDate: '2026-08-22', batchNumber: 'AB12345' })]);
+    expect(csv.split('\r\n')[0]).toContain('manufacturing_date,batch_number');
+    expect(csv).toContain('2026-08-22,AB12345');
+  });
+});

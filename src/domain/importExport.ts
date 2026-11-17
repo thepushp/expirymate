@@ -3,7 +3,8 @@ import { CATEGORY_KEYS, type Product } from './types';
 import { validateDraft } from './validation';
 
 export const BACKUP_APP = 'expirymate';
-export const BACKUP_VERSION = 1;
+/** 2 added manufacturingDate and batchNumber. Version 1 files still import (both fields empty). */
+export const BACKUP_VERSION = 2;
 
 export interface BackupFile {
   app: typeof BACKUP_APP;
@@ -52,6 +53,8 @@ function parseProduct(raw: unknown, nowIso: string): Product | Msg {
     imageUrl: str(raw.imageUrl),
     expiryDate: str(raw.expiryDate),
     purchaseDate: str(raw.purchaseDate),
+    manufacturingDate: str(raw.manufacturingDate),
+    batchNumber: str(raw.batchNumber),
     quantity: str(raw.quantity),
     unit: str(raw.unit),
     lowStockThreshold: str(raw.lowStockThreshold),
@@ -135,6 +138,8 @@ const CSV_COLUMNS = [
   'barcode',
   'expiry_date',
   'purchase_date',
+  'manufacturing_date',
+  'batch_number',
   'quantity',
   'unit',
   'storage_location',
@@ -164,6 +169,8 @@ export function toCsv(products: Product[]): string {
       csvCell(p.barcode),
       csvCell(p.expiryDate),
       csvCell(p.purchaseDate),
+      csvCell(p.manufacturingDate),
+      csvCell(p.batchNumber, true),
       csvCell(p.quantity),
       csvCell(p.unit, true),
       csvCell(p.storageLocation, true),

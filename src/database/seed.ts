@@ -9,6 +9,8 @@ export function sampleProducts(today: DateString, now: Date): Product[] {
     barcode: null,
     imageUrl: null,
     purchaseDate: null,
+    manufacturingDate: null,
+    batchNumber: null,
     quantity: null,
     unit: null,
     lowStockThreshold: null,

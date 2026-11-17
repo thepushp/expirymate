@@ -97,6 +97,8 @@
     "expiryRequired": "Choose an expiry date. It is required in this version.",
     "dateInvalid": "That is not a valid date.",
     "purchaseAfterExpiry": "Purchase date cannot be after the expiry date.",
+    "manufacturingAfterExpiry": "The manufacturing date cannot be after the expiry date.",
+    "batchLength": "The batch number can be at most {{max}} characters.",
     "quantityNumber": "Enter a number, for example 2 or 0.5.",
     "quantityTooLarge": "That quantity is too large.",
     "thresholdNumber": "Enter a number, for example 1.",

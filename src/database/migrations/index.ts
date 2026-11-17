@@ -71,6 +71,14 @@ export const MIGRATIONS: Migration[] = [
       ) WHERE barcode IS NOT NULL;
     `,
   },
+  {
+    version: 4,
+    description: 'manufacturing date and batch number (filled by the expiry scanner or by hand)',
+    sql: `
+      ALTER TABLE products ADD COLUMN manufacturing_date TEXT CHECK (manufacturing_date IS NULL OR manufacturing_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]');
+      ALTER TABLE products ADD COLUMN batch_number TEXT;
+    `,
+  },
 ];
 
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

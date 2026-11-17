@@ -236,3 +236,46 @@ describe('migration 3 (product image URL)', () => {
     expect((await repo.getById('plain'))?.imageUrl).toBeNull();
   });
 });
+
+describe('migration 4 (manufacturing date and batch number)', () => {
+  it('upgrades a version 3 database, keeping every product and leaving the new fields empty', async () => {
+    const db = createTestDb();
+    await runMigrations(db, MIGRATIONS.slice(0, 3));
+    expect(await getSchemaVersion(db)).toBe(3);
+    await db.runAsync(
+      `INSERT INTO products (id, name, category, expiry_date, quantity, notes, created_at, updated_at) VALUES
+       ('a', 'Milk', 'food', '2026-12-01', 2, 'note', 'x', 'x'),
+       ('b', 'Aspirin', 'medicine', '2027-03-31', NULL, NULL, 'x', 'x')`,
+    );
+    expect(await runMigrations(db)).toBe(LATEST_VERSION);
+    expect(LATEST_VERSION).toBeGreaterThanOrEqual(4);
+
+    const all = await new ProductRepository(db).listAll();
+    expect(all).toHaveLength(2);
+    expect(all.find((p) => p.id === 'a')).toMatchObject({
+      name: 'Milk',
+      quantity: 2,
+      notes: 'note',
+      manufacturingDate: null,
+      batchNumber: null,
+    });
+  });
+
+  it('stores, reads and preserves both fields through edits', async () => {
+    const repo = new ProductRepository(await createMigratedTestDb());
+    const p = makeProduct({ id: 'm', manufacturingDate: '2026-08-22', batchNumber: 'AB12345' });
+    await repo.insert(p);
+    await repo.update({ ...p, name: 'Renamed' });
+    await repo.setQuantity('m', 1, '2026-10-16T00:00:00.000Z');
+    expect(await repo.getById('m')).toMatchObject({
+      name: 'Renamed',
+      manufacturingDate: '2026-08-22',
+      batchNumber: 'AB12345',
+    });
+  });
+
+  it('rejects a malformed manufacturing date at the database level', async () => {
+    const repo = new ProductRepository(await createMigratedTestDb());
+    await expect(repo.insert(makeProduct({ manufacturingDate: 'yesterday' }))).rejects.toThrow();
+  });
+});

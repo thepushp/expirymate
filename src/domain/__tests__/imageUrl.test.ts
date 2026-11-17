@@ -8,6 +8,8 @@ const draft = (imageUrl: string): ProductDraft => ({
   imageUrl,
   expiryDate: '2026-10-20',
   purchaseDate: '',
+  manufacturingDate: '',
+  batchNumber: '',
   quantity: '',
   unit: '',
   lowStockThreshold: '',

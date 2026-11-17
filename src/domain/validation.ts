@@ -3,6 +3,7 @@ import { msg, type Msg } from './messages';
 import { isValidDate, daysBetween } from './dates';
 import {
   CATEGORY_KEYS,
+  MAX_BATCH_LENGTH,
   MAX_QUANTITY,
   MAX_REMINDER_DAYS,
   MAX_REMINDER_OFFSETS,
@@ -20,6 +21,8 @@ export interface ProductDraft {
   imageUrl: string;
   expiryDate: string;
   purchaseDate: string;
+  manufacturingDate: string;
+  batchNumber: string;
   quantity: string;
   unit: string;
   lowStockThreshold: string;
@@ -87,6 +90,18 @@ export function validateDraft(draft: ProductDraft): ValidationResult {
     }
   }
 
+  const manufacturingDate = trimOrNull(draft.manufacturingDate);
+  if (manufacturingDate !== null) {
+    if (!isValidDate(manufacturingDate))
+      errors.manufacturingDate = msg('common:validation.dateInvalid');
+    else if (!errors.expiryDate && daysBetween(manufacturingDate, draft.expiryDate) < 0) {
+      errors.manufacturingDate = msg('common:validation.manufacturingAfterExpiry');
+    }
+  }
+  const batchNumber = trimOrNull(draft.batchNumber);
+  if (batchNumber && batchNumber.length > MAX_BATCH_LENGTH)
+    errors.batchNumber = msg('common:validation.batchLength', { max: MAX_BATCH_LENGTH });
+
   let quantity: number | null = null;
   if (draft.quantity.trim() !== '') {
     const q = parseNumber(draft.quantity);
@@ -141,6 +156,8 @@ export function validateDraft(draft: ProductDraft): ValidationResult {
       imageUrl,
       expiryDate: draft.expiryDate,
       purchaseDate,
+      manufacturingDate,
+      batchNumber,
       quantity,
       unit,
       lowStockThreshold,

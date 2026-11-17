@@ -10,6 +10,8 @@ interface Row {
   image_url: string | null;
   expiry_date: string;
   purchase_date: string | null;
+  manufacturing_date: string | null;
+  batch_number: string | null;
   quantity: number | null;
   unit: string | null;
   low_stock_threshold: number | null;
@@ -42,6 +44,8 @@ function fromRow(r: Row): Product {
     imageUrl: r.image_url,
     expiryDate: r.expiry_date,
     purchaseDate: r.purchase_date,
+    manufacturingDate: r.manufacturing_date,
+    batchNumber: r.batch_number,
     quantity: r.quantity,
     unit: r.unit,
     lowStockThreshold: r.low_stock_threshold,
@@ -56,7 +60,7 @@ function fromRow(r: Row): Product {
   };
 }
 
-const COLUMNS = `id, name, category, brand, barcode, image_url, expiry_date, purchase_date, quantity, unit, low_stock_threshold,
+const COLUMNS = `id, name, category, brand, barcode, image_url, expiry_date, purchase_date, manufacturing_date, batch_number, quantity, unit, low_stock_threshold,
   storage_location, notes, reminders_enabled, reminder_offsets, status, status_changed_at, created_at, updated_at`;
 
 function toParams(p: Product) {
@@ -69,6 +73,8 @@ function toParams(p: Product) {
     p.imageUrl,
     p.expiryDate,
     p.purchaseDate,
+    p.manufacturingDate,
+    p.batchNumber,
     p.quantity,
     p.unit,
     p.lowStockThreshold,
@@ -83,7 +89,7 @@ function toParams(p: Product) {
   ];
 }
 
-const PLACEHOLDERS = '?, '.repeat(18) + '?';
+const PLACEHOLDERS = '?, '.repeat(20) + '?';
 const UPDATE_SET = COLUMNS.split(',')
   .map((c) => c.trim())
   .filter((c) => c !== 'id')
