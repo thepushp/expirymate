@@ -9,6 +9,10 @@ import { renderApp } from '@/test-utils/renderApp';
 import { Settings } from '../Settings';
 
 afterEach(() => jest.restoreAllMocks());
+const openData = async () => {
+  if (!screen.queryByText('Import backup (JSON)'))
+    await fireEvent.press(screen.getByTestId('data-section'));
+};
 const alertButtons = (alert: jest.SpyInstance) =>
   alert.mock.calls.at(-1)![2] as { text: string; onPress?: () => void }[];
 
@@ -34,6 +38,7 @@ describe('Settings', () => {
 
   it('changes default reminder days and the theme', async () => {
     const { db } = await renderApp(<Settings />);
+    await fireEvent.press(screen.getByTestId('default-days'));
     await fireEvent.press(screen.getByLabelText('3 days before'));
     await waitFor(async () =>
       expect((await new SettingsRepository(db).get()).defaultReminderOffsets).toEqual([7, 0]),
@@ -54,6 +59,7 @@ describe('Settings', () => {
 
   it('explains local-only storage', async () => {
     await renderApp(<Settings />);
+    await fireEvent.press(screen.getByTestId('data-section'));
     expect(screen.getByText(/stored only on this phone/)).toBeTruthy();
     expect(screen.getByText(/no automatic sync/)).toBeTruthy();
   });
@@ -64,6 +70,7 @@ describe('Settings — export and import', () => {
     const { files } = await renderApp(<Settings />, {
       products: [makeProduct({ name: 'Milk', expiryDate: '2026-12-01' })],
     });
+    await fireEvent.press(screen.getByTestId('data-section'));
     await fireEvent.press(screen.getByText('Export backup (JSON)'));
     await fireEvent.press(screen.getByText('Export spreadsheet (CSV)'));
     await waitFor(() => expect(files.exported).toHaveLength(2));
@@ -84,6 +91,7 @@ describe('Settings — export and import', () => {
         createBackup([makeProduct({ id: 'n1', expiryDate: '2026-12-01' })], NOW),
       ),
     };
+    await openData();
     await fireEvent.press(screen.getByText('Import backup (JSON)'));
     await waitFor(() => expect(alert).toHaveBeenCalled());
     expect(await productRepo.listAll()).toHaveLength(0); // nothing changes before confirming
@@ -100,6 +108,7 @@ describe('Settings — export and import', () => {
       makeProduct({ id: 'fresh', expiryDate: '2026-12-02' }),
     ];
     files.nextPick = { name: 'b.json', text: JSON.stringify(createBackup(incoming, NOW)) };
+    await openData();
     await fireEvent.press(screen.getByText('Import backup (JSON)'));
     await waitFor(() => expect(alert).toHaveBeenCalled());
     expect(alert.mock.calls[0][1]).toMatch(/1 already exist/);
@@ -109,6 +118,7 @@ describe('Settings — export and import', () => {
     expect(await productRepo.getById('fresh')).not.toBeNull();
 
     files.nextPick = { name: 'b.json', text: JSON.stringify(createBackup(incoming, NOW)) };
+    await openData();
     await fireEvent.press(screen.getByText('Import backup (JSON)'));
     await waitFor(() => expect(alert.mock.calls.length).toBeGreaterThan(2));
     const replace = alertButtons(alert).find((b) => b.text.startsWith('Replace'))!;
@@ -123,6 +133,7 @@ describe('Settings — export and import', () => {
       products: [makeProduct({ expiryDate: '2026-12-01' })],
     });
     files.nextPick = { name: 'x.json', text: '{ definitely not json' };
+    await openData();
     await fireEvent.press(screen.getByText('Import backup (JSON)'));
     await waitFor(() =>
       expect(alert).toHaveBeenCalledWith(
@@ -131,6 +142,7 @@ describe('Settings — export and import', () => {
       ),
     );
     files.nextPick = { name: 'x.json', text: JSON.stringify({ hello: 'world' }) };
+    await openData();
     await fireEvent.press(screen.getByText('Import backup (JSON)'));
     await waitFor(() =>
       expect(alert).toHaveBeenCalledWith(
@@ -144,6 +156,7 @@ describe('Settings — export and import', () => {
   it('does nothing when the picker is cancelled', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     await renderApp(<Settings />);
+    await openData();
     await fireEvent.press(screen.getByText('Import backup (JSON)'));
     expect(alert).not.toHaveBeenCalled();
   });

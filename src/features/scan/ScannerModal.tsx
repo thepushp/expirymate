@@ -159,7 +159,7 @@ function ScannerBody({ onClose, onUse }: Omit<Props, 'visible'>) {
         {scanning ? (
           <>
             {granted ? (
-              <View style={styles.cameraWrap}>
+              <View style={[styles.cameraWrap, { backgroundColor: colors.camera }]}>
                 <CameraView
                   style={StyleSheet.absoluteFill}
                   facing="back"
@@ -339,7 +339,7 @@ const styles = StyleSheet.create({
   content: { flex: 1, padding: spacing.lg, gap: spacing.md },
   gap: { gap: spacing.sm },
   row: { flexDirection: 'row', gap: spacing.sm },
-  cameraWrap: { height: 260, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: '#000' },
+  cameraWrap: { height: 260, borderRadius: radius.lg, overflow: 'hidden' },
   frame: {
     position: 'absolute',
     left: '10%',

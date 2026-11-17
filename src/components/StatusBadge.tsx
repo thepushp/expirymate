@@ -15,7 +15,10 @@ const ICONS: Record<Severity, keyof typeof Ionicons.glyphMap> = {
   neutral: 'ellipse-outline',
 };
 
-/** Colour + icon + text, so status never depends on colour alone. */
+/**
+ * Icon + text, so status never depends on colour alone. Only urgent states (expired, today, soon) get a soft tint;
+ * safe and finished products stay visually quiet.
+ */
 export function StatusBadge({ status }: { status: ExpiryStatus }) {
   const { colors } = useTheme();
   const f = useFormat();
@@ -23,11 +26,16 @@ export function StatusBadge({ status }: { status: ExpiryStatus }) {
   const map = {
     danger: { fg: colors.danger, bg: colors.dangerBg },
     warning: { fg: colors.warning, bg: colors.warningBg },
-    ok: { fg: colors.ok, bg: colors.okBg },
-    neutral: { fg: colors.neutral, bg: colors.neutralBg },
+    ok: { fg: colors.ok, bg: 'transparent' },
+    neutral: { fg: colors.neutral, bg: 'transparent' },
   }[status.severity];
+  const tinted = status.severity === 'danger' || status.severity === 'warning';
   return (
-    <View style={[styles.badge, { backgroundColor: map.bg }]} accessible accessibilityLabel={label}>
+    <View
+      style={[styles.badge, { backgroundColor: map.bg }, !tinted && styles.flush]}
+      accessible
+      accessibilityLabel={label}
+    >
       <Ionicons name={ICONS[status.severity]} size={16} color={map.fg} />
       <AppText variant="label" color={map.fg}>
         {label}
@@ -46,4 +54,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     borderRadius: radius.pill,
   },
+  flush: { paddingHorizontal: 0 },
 });

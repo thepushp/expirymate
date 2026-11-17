@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
+import { haptics } from '@/services/haptics';
 import { MIN_TOUCH, radius, spacing } from '@/theme';
 import { useTheme } from '@/theme/useTheme';
 import { AppText } from './Text';
@@ -13,25 +14,29 @@ interface Props {
   testID?: string;
 }
 
+/** A quiet pill. Selected chips get a soft green tint, not a loud fill, so green stays meaningful. */
 export function Chip({ label, selected, onPress, accessibilityLabel, testID }: Props) {
   const { colors } = useTheme();
   return (
     <Pressable
       testID={testID}
-      onPress={onPress}
+      onPress={() => {
+        haptics.select();
+        onPress();
+      }}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ selected }}
-      style={[
+      style={({ pressed }) => [
         styles.chip,
         {
-          backgroundColor: selected ? colors.primary : colors.surface,
+          backgroundColor: selected ? colors.primarySoft : colors.surface,
           borderColor: selected ? colors.primary : colors.border,
+          opacity: pressed ? 0.75 : 1,
         },
       ]}
     >
-      <AppText variant="label" color={selected ? colors.onPrimary : colors.text}>
-        {selected ? '✓ ' : ''}
+      <AppText variant="label" color={selected ? colors.primary : colors.text}>
         {label}
       </AppText>
     </Pressable>

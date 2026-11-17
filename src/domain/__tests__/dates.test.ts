@@ -1,5 +1,6 @@
 import {
   addDays,
+  addMonths,
   daysBetween,
   displayDate,
   isValidDate,
@@ -54,5 +55,15 @@ describe('dates', () => {
 
   it('formats for display', () => {
     expect(displayDate('2026-10-06')).toBe('6 Oct 2026');
+  });
+
+  it('adds calendar months and clamps to the end of shorter months', () => {
+    expect(addMonths('2026-10-16', 1)).toBe('2026-11-16');
+    expect(addMonths('2026-10-16', 3)).toBe('2027-01-16');
+    expect(addMonths('2026-10-16', 12)).toBe('2027-10-16');
+    expect(addMonths('2026-01-31', 1)).toBe('2026-02-28');
+    expect(addMonths('2028-01-31', 1)).toBe('2028-02-29');
+    expect(addMonths('2026-12-31', 2)).toBe('2027-02-28');
+    expect(addMonths('2026-03-15', -3)).toBe('2025-12-15');
   });
 });

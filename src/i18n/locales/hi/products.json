@@ -45,7 +45,18 @@
     "scan": "बारकोड स्कैन करें",
     "removeBarcode": "बारकोड हटाएँ",
     "scanFilled": "स्कैन से भरा गया: {{fields}}। कृपया जाँच लें और समाप्ति तिथि भरें।",
-    "scanFilledNothing": "बारकोड सेव हो गया। सामान की जानकारी और समाप्ति तिथि खुद भरें।"
+    "scanFilledNothing": "बारकोड सेव हो गया। सामान की जानकारी और समाप्ति तिथि खुद भरें।",
+    "shortcut": {
+      "week": "1 सप्ताह",
+      "month": "1 महीना",
+      "threeMonths": "3 महीने",
+      "sixMonths": "6 महीने",
+      "year": "1 साल"
+    },
+    "shortcutA11y": "{{label}} में समाप्त, {{date}}",
+    "moreDetails": "और जानकारी",
+    "toastSaved": "\"{{name}}\" सहेजा गया",
+    "toastUpdated": "\"{{name}}\" अपडेट किया गया"
   },
   "fields": {
     "name": "नाम",
@@ -87,7 +98,11 @@
     "paused": "{{summary}} (रुका हुआ: सेटिंग्स में रिमाइंडर बंद हैं)",
     "imageAlt": "{{name}} की तस्वीर",
     "imageNone": "कोई तस्वीर उपलब्ध नहीं है",
-    "imageFailed": "तस्वीर लोड नहीं हो सकी"
+    "imageFailed": "तस्वीर लोड नहीं हो सकी",
+    "more": "और जानकारी",
+    "toastConsumed": "उपयोग किया हुआ चिह्नित किया",
+    "toastDiscarded": "फेंका हुआ चिह्नित किया",
+    "toastRestored": "वापस सूची में रखा"
   },
   "quantity": {
     "title": "मात्रा बदलें",

@@ -1,29 +1,35 @@
 {
   "title": "Home",
-  "tiles": {
-    "active": "Active products",
-    "soon_one": "Expiring in {{count}} day",
-    "soon_other": "Expiring in {{count}} days",
-    "expired": "Expired",
-    "low": "Low stock",
-    "a11y": "{{label}}: {{value}}"
+  "greeting": {
+    "morning": "Good morning",
+    "afternoon": "Good afternoon",
+    "evening": "Good evening"
+  },
+  "summary": {
+    "attention_one": "{{count}} item needs your attention",
+    "attention_other": "{{count}} items need your attention",
+    "allGood": "All good. Nothing is expiring soon."
   },
   "empty": {
-    "title": "Nothing to track yet",
-    "message": "Add the products you have at home with their expiry dates. ExpiryMate will remind you before they expire so less goes to waste.",
-    "action": "Add your first product"
+    "title": "Start tracking",
+    "message": "Add your first product and ExpiryMate will remind you before it expires.",
+    "action": "Add product"
   },
-  "expiredReview_one": "{{count}} expired product to review",
-  "expiredReview_other": "{{count}} expired products to review",
-  "expiredReviewHint": "Tap to check and discard or update them.",
+  "expiredReview_one": "{{count}} expired item to review",
+  "expiredReview_other": "{{count}} expired items to review",
+  "expiredReviewHint": "Tap to clear them out.",
   "expiredReviewA11y_one": "{{count}} expired product. Review it.",
   "expiredReviewA11y_other": "{{count}} expired products. Review them.",
   "comingUp": "Coming up",
+  "seeAll": "See all",
+  "seeAllA11y": "See all products",
   "noUpcoming": "No upcoming expiries.",
+  "lowStock_one": "{{count}} item running low",
+  "lowStock_other": "{{count}} items running low",
   "permission": {
-    "title": "Turn on expiry reminders",
-    "ask": "Allow notifications so ExpiryMate can remind you before products expire, even when the app is closed. Reminders are created on your phone and need no internet.",
-    "blocked": "Notifications are blocked for ExpiryMate, so you will not get reminders. You can allow them in your phone settings.",
+    "title": "Turn on reminders",
+    "ask": "Get a heads-up before things expire. Reminders stay on your phone and work offline.",
+    "blocked": "Notifications are blocked, so you won't get reminders. You can allow them in your phone settings.",
     "allow": "Allow notifications"
   }
 }

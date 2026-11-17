@@ -16,7 +16,7 @@
     "time": "Reminder time",
     "changeTime": "Change reminder time",
     "overdue": "Remind again after expiry",
-    "overdueHint": "Up to {{max}} extra reminders, {{days}} days apart. Off by default. Expired products always appear in the Expired tab.",
+    "overdueHint": "Up to {{max}} extra reminders, {{days}} days apart. Expired items always show on Home.",
     "note": "Reminders are scheduled on your phone. Android may delay them to save battery, and some phones restrict background alerts for apps you rarely open."
   },
   "stock": {
@@ -37,16 +37,16 @@
   },
   "language": {
     "section": "Language",
-    "hint": "Used for the app and for reminders. Your product names and notes are not translated.",
+    "hint": "Used for the app and reminders. Your own product names are not translated.",
     "select": "Language: {{name}}"
   },
   "data": {
     "section": "Your data",
-    "explain": "Everything is stored only on this phone. There is no account and no automatic sync between devices. Export a backup to keep your data safe or move it to another phone.",
+    "explain": "Everything is stored only on this phone. There is no account and no automatic sync between devices.",
     "exportJson": "Export backup (JSON)",
     "exportCsv": "Export spreadsheet (CSV)",
     "import": "Import backup (JSON)",
-    "importNote": "Importing only adds products. You will be asked before anything on this phone is replaced, and nothing is ever deleted.",
+    "importNote": "Importing only adds products. Nothing is ever deleted.",
     "sharingUnavailableTitle": "Sharing unavailable",
     "sharingUnavailable": "This device cannot open the share sheet, so the file could not be saved.",
     "exportFailedTitle": "Export failed",

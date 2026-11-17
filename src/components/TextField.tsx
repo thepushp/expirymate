@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { MIN_TOUCH, radius, spacing } from '@/theme';
@@ -13,8 +13,19 @@ interface Props extends TextInputProps {
   required?: boolean;
 }
 
-export function TextField({ label, error, hint, required, style, multiline, ...rest }: Props) {
+export function TextField({
+  label,
+  error,
+  hint,
+  required,
+  style,
+  multiline,
+  onFocus,
+  onBlur,
+  ...rest
+}: Props) {
   const { colors } = useTheme();
+  const [focused, setFocused] = useState(false);
   const { t } = useTranslation('common');
   return (
     <View style={styles.wrap}>
@@ -28,13 +39,21 @@ export function TextField({ label, error, hint, required, style, multiline, ...r
         placeholderTextColor={colors.textMuted}
         multiline={multiline}
         {...rest}
+        onFocus={(e) => {
+          setFocused(true);
+          onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setFocused(false);
+          onBlur?.(e);
+        }}
         style={[
           styles.input,
           multiline && styles.multiline,
           {
             color: colors.text,
             backgroundColor: colors.surface,
-            borderColor: error ? colors.danger : colors.border,
+            borderColor: error ? colors.danger : focused ? colors.primary : colors.border,
           },
           style,
         ]}
@@ -57,7 +76,7 @@ const styles = StyleSheet.create({
   input: {
     minHeight: MIN_TOUCH,
     borderWidth: 1,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     paddingHorizontal: spacing.md,
     fontSize: 16,
   },

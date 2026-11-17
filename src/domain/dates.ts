@@ -51,6 +51,16 @@ export function addDays(s: DateString, n: number): DateString {
   return fromDayNumber(toDayNumber(s) + n);
 }
 
+/** Adds calendar months, clamping to the last day of a shorter month (31 Jan + 1 month = 28/29 Feb). */
+export function addMonths(s: DateString, n: number): DateString {
+  const p = parseDate(s);
+  if (!p) throw new Error(`Invalid date: ${s}`);
+  const index = p.y * 12 + (p.m - 1) + n;
+  const y = Math.floor(index / 12);
+  const m = (index % 12) + 1;
+  return formatDate(y, m, Math.min(p.d, daysInMonth(y, m)));
+}
+
 /** The device-local calendar date for an instant. */
 export function localDateOf(now: Date): DateString {
   return formatDate(now.getFullYear(), now.getMonth() + 1, now.getDate());

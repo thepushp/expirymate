@@ -9,12 +9,12 @@ import { Dashboard } from '../Dashboard';
 describe('Dashboard', () => {
   it('shows a helpful empty state for first-time users', async () => {
     await renderApp(<Dashboard />);
-    expect(screen.getByText('Nothing to track yet')).toBeTruthy();
-    await fireEvent.press(screen.getByText('Add your first product'));
+    expect(screen.getByText('Start tracking')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Add product'));
     expect(mockRouter.push).toHaveBeenCalledWith('/product/form');
   });
 
-  it('summarises active, expiring, expired and low-stock products', async () => {
+  it('greets the user and says how many items need attention, without a wall of statistics', async () => {
     await renderApp(<Dashboard />, {
       products: [
         makeProduct({ name: 'Expired milk', expiryDate: '2026-10-10' }),
@@ -24,10 +24,19 @@ describe('Dashboard', () => {
         makeProduct({ name: 'Eaten', expiryDate: '2026-10-17', status: 'consumed' }),
       ],
     });
-    expect(screen.getByLabelText('Active products: 4')).toBeTruthy();
-    expect(screen.getByLabelText('Expiring in 7 days: 2')).toBeTruthy();
-    expect(screen.getByLabelText('Expired: 1')).toBeTruthy();
-    expect(screen.getByLabelText('Low stock: 1')).toBeTruthy();
+    expect(screen.getByText(/^Good (morning|afternoon|evening)$/)).toBeTruthy();
+    // expired (1) + expiring soon or today (2)
+    expect(screen.getByText('3 items need your attention')).toBeTruthy();
+    expect(screen.getByText('1 item running low')).toBeTruthy();
+    expect(screen.queryByLabelText(/Active products/)).toBeNull();
+  });
+
+  it('says all is well when nothing needs attention', async () => {
+    await renderApp(<Dashboard />, {
+      products: [makeProduct({ name: 'Far rice', expiryDate: '2027-05-01' })],
+    });
+    expect(screen.getByText('All good. Nothing is expiring soon.')).toBeTruthy();
+    expect(screen.queryByTestId('expired-banner')).toBeNull();
   });
 
   it('lists upcoming items by urgency with text status labels, excluding expired and consumed', async () => {
@@ -47,7 +56,9 @@ describe('Dashboard', () => {
     expect(screen.getByText('Expires today')).toBeTruthy();
     expect(screen.getByText('Expires in 2 days')).toBeTruthy();
     expect(screen.queryByText('Eaten')).toBeNull();
-    expect(screen.getByText('1 expired product to review')).toBeTruthy();
+    expect(screen.getByText('1 expired item to review')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('expired-banner'));
+    expect(mockRouter.push).toHaveBeenCalledWith('/expired');
   });
 
   it('opens a product from the list and the add screen from the button', async () => {
@@ -63,12 +74,28 @@ describe('Dashboard', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/product/form');
   });
 
+  it('opens the full inventory from "See all" and the low-stock list from its link', async () => {
+    await renderApp(<Dashboard />, {
+      products: [makeProduct({ name: 'Rice', expiryDate: '2027-05-01', quantity: 1, unit: 'kg' })],
+    });
+    await fireEvent.press(screen.getByLabelText('See all products'));
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/inventory',
+      params: expect.objectContaining({ status: 'all' }),
+    });
+    await fireEvent.press(screen.getByTestId('low-stock-link'));
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/inventory',
+      params: expect.objectContaining({ status: 'low' }),
+    });
+  });
+
   it('prompts for notification permission with an explanation, and hides the prompt once allowed', async () => {
     const { notifications } = await renderApp(<Dashboard />, {
       permission: 'undetermined',
       products: [makeProduct({ expiryDate: '2026-12-01' })],
     });
-    expect(screen.getByText(/remind you before products expire/)).toBeTruthy();
+    expect(screen.getByText(/heads-up before things expire/)).toBeTruthy();
     await fireEvent.press(screen.getByText('Allow notifications'));
     expect(notifications.requestCalls).toBe(1);
     expect(screen.queryByTestId('permission-card')).toBeNull();

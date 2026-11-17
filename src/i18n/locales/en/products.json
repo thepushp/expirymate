@@ -45,7 +45,18 @@
     "scan": "Scan barcode",
     "removeBarcode": "Remove barcode",
     "scanFilled": "Filled in from the scan: {{fields}}. Please check them and add the expiry date.",
-    "scanFilledNothing": "Barcode saved. Enter the product details and the expiry date."
+    "scanFilledNothing": "Barcode saved. Enter the product details and the expiry date.",
+    "shortcut": {
+      "week": "1 week",
+      "month": "1 month",
+      "threeMonths": "3 months",
+      "sixMonths": "6 months",
+      "year": "1 year"
+    },
+    "shortcutA11y": "Expires in {{label}}, {{date}}",
+    "moreDetails": "More details",
+    "toastSaved": "Saved \"{{name}}\"",
+    "toastUpdated": "Updated \"{{name}}\""
   },
   "fields": {
     "name": "name",
@@ -87,7 +98,11 @@
     "paused": "{{summary}} (paused: reminders are off in Settings)",
     "imageAlt": "Picture of {{name}}",
     "imageNone": "No picture available",
-    "imageFailed": "The picture could not be loaded"
+    "imageFailed": "The picture could not be loaded",
+    "more": "More details",
+    "toastConsumed": "Marked as consumed",
+    "toastDiscarded": "Marked as discarded",
+    "toastRestored": "Moved back to inventory"
   },
   "quantity": {
     "title": "Adjust quantity",

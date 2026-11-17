@@ -8,7 +8,11 @@
   "sortBy": "क्रम",
   "allCategories": "सभी श्रेणियाँ",
   "all": "सभी",
-  "view": { "active": "स्टॉक में", "consumed": "इस्तेमाल हो गया", "discarded": "फेंक दिया" },
+  "view": {
+    "active": "स्टॉक में",
+    "consumed": "इस्तेमाल हो गया",
+    "discarded": "फेंक दिया"
+  },
   "statusFilter": {
     "all": "सभी",
     "expired": "समाप्त हो चुका",
@@ -17,7 +21,11 @@
     "safe": "अभी ठीक है",
     "low": "कम स्टॉक"
   },
-  "sort": { "expiry": "सबसे पहले समाप्त", "name": "नाम", "added": "हाल में जोड़ा गया" },
+  "sort": {
+    "expiry": "सबसे पहले समाप्त",
+    "name": "नाम",
+    "added": "हाल में जोड़ा गया"
+  },
   "count_one": "{{count}} सामान",
   "count_other": "{{count}} सामान",
   "empty": {
@@ -38,5 +46,11 @@
     "markConsumed": "{{name}} को इस्तेमाल हुआ चिह्नित करें",
     "emptyTitle": "कुछ भी समाप्त नहीं हुआ",
     "emptyMessage": "समाप्त हुआ सामान यहाँ दिखेगा, ताकि आप उसे देखकर हटा सकें।"
-  }
+  },
+  "filters": "फ़िल्टर",
+  "filtersActive_one": "फ़िल्टर, {{count}} चालू",
+  "filtersActive_other": "फ़िल्टर, {{count}} चालू",
+  "reset": "रीसेट",
+  "done_one": "{{count}} सामान दिखाएँ",
+  "done_other": "{{count}} सामान दिखाएँ"
 }

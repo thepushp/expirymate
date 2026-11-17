@@ -43,8 +43,19 @@ describe('Inventory', () => {
     expect(listed()).toHaveLength(3);
   });
 
-  it('filters by category, status and sorts', async () => {
+  it('keeps filters out of the way until the filter button is opened', async () => {
     await renderApp(<Inventory />, { products });
+    expect(screen.queryByLabelText('Medicines')).toBeNull();
+    expect(screen.queryByLabelText('Nearest expiry')).toBeNull();
+    await fireEvent.press(screen.getByTestId('filter-button'));
+    expect(screen.getByLabelText('Medicines')).toBeTruthy();
+    expect(screen.getByLabelText('Nearest expiry')).toBeTruthy();
+  });
+
+  it('filters by category, status and sorts, and shows how many filters are active', async () => {
+    await renderApp(<Inventory />, { products });
+    expect(screen.getByLabelText('Filters')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('filter-button'));
     await fireEvent.press(screen.getByLabelText('Medicines'));
     expect(listed()).toEqual(['aspirin']);
     await fireEvent.press(screen.getByLabelText('All categories'));
@@ -55,10 +66,18 @@ describe('Inventory', () => {
     await fireEvent.press(screen.getByLabelText('All'));
     await fireEvent.press(screen.getByLabelText('Name'));
     expect(listed()).toEqual(['aspirin', 'milk', 'rice']);
+    expect(screen.getByLabelText('Filters, 1 active')).toBeTruthy(); // only the sort differs now
+
+    await fireEvent.press(screen.getByLabelText('Medicines'));
+    expect(screen.getByLabelText('Filters, 2 active')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Reset'));
+    expect(listed()).toEqual(['aspirin', 'milk', 'rice']);
+    expect(screen.getByLabelText('Filters')).toBeTruthy(); // everything back to the defaults
   });
 
   it('shows consumed and discarded history separately', async () => {
     await renderApp(<Inventory />, { products });
+    await fireEvent.press(screen.getByTestId('filter-button'));
     await fireEvent.press(screen.getByLabelText('Consumed'));
     expect(listed()).toEqual(['jam']);
     await fireEvent.press(screen.getByLabelText('Discarded'));

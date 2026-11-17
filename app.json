@@ -33,7 +33,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#1F7A4D",
+          "backgroundColor": "#128538",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 160
         }
@@ -43,7 +43,7 @@
         "expo-notifications",
         {
           "icon": "./assets/images/notification-icon.png",
-          "color": "#1F7A4D",
+          "color": "#128538",
           "defaultChannel": "expiry-reminders"
         }
       ],

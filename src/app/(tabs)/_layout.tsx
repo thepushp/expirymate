@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ColorValue } from 'react-native';
+import { StyleSheet, type ColorValue } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -37,32 +37,39 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
+          borderTopWidth: StyleSheet.hairlineWidth,
           minHeight: 60,
         },
         tabBarLabelStyle: { fontSize: 12, fontWeight: '600', marginBottom: 4 },
-        headerStyle: { backgroundColor: colors.surface },
+        tabBarBadgeStyle: { backgroundColor: colors.danger, color: colors.surface },
+        headerStyle: { backgroundColor: colors.background },
         headerTitleStyle: { color: colors.text, fontWeight: '700' },
         headerShadowVisible: false,
+        sceneStyle: { backgroundColor: colors.background },
       }}
     >
       <Tabs.Screen
         name="index"
-        options={{ title: t('tabs.home'), tabBarIcon: icon('home-outline', 'home') }}
+        options={{
+          title: t('tabs.home'),
+          headerShown: false,
+          tabBarIcon: icon('home-outline', 'home'),
+        }}
       />
       <Tabs.Screen
         name="inventory"
-        options={{ title: t('tabs.inventory'), tabBarIcon: icon('list-outline', 'list') }}
-      />
-      <Tabs.Screen
-        name="expired"
         options={{
-          title: t('tabs.expired'),
-          tabBarIcon: icon('alert-circle-outline', 'alert-circle'),
+          title: t('tabs.inventory'),
+          tabBarIcon: icon('list-outline', 'list'),
           tabBarBadge: expired > 0 ? expired : undefined,
           tabBarAccessibilityLabel:
-            expired > 0 ? t('expiredBadge', { count: expired }) : t('tabs.expired'),
+            expired > 0
+              ? `${t('tabs.inventory')}. ${t('expiredBadge', { count: expired })}`
+              : t('tabs.inventory'),
         }}
       />
+      {/* Reached from Home and Inventory instead of taking a permanent tab. */}
+      <Tabs.Screen name="expired" options={{ title: t('tabs.expired'), href: null }} />
       <Tabs.Screen
         name="settings"
         options={{ title: t('tabs.settings'), tabBarIcon: icon('settings-outline', 'settings') }}

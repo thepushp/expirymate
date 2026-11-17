@@ -8,7 +8,11 @@
   "sortBy": "Sort by",
   "allCategories": "All categories",
   "all": "All",
-  "view": { "active": "In stock", "consumed": "Consumed", "discarded": "Discarded" },
+  "view": {
+    "active": "In stock",
+    "consumed": "Consumed",
+    "discarded": "Discarded"
+  },
   "statusFilter": {
     "all": "All",
     "expired": "Expired",
@@ -17,7 +21,11 @@
     "safe": "Safe for now",
     "low": "Low stock"
   },
-  "sort": { "expiry": "Nearest expiry", "name": "Name", "added": "Recently added" },
+  "sort": {
+    "expiry": "Nearest expiry",
+    "name": "Name",
+    "added": "Recently added"
+  },
   "count_one": "{{count}} product",
   "count_other": "{{count}} products",
   "empty": {
@@ -38,5 +46,11 @@
     "markConsumed": "Mark {{name}} as consumed",
     "emptyTitle": "Nothing has expired",
     "emptyMessage": "Expired products will show up here so you can review and clear them."
-  }
+  },
+  "filters": "Filters",
+  "filtersActive_one": "Filters, {{count}} active",
+  "filtersActive_other": "Filters, {{count}} active",
+  "reset": "Reset",
+  "done_one": "Show {{count}} product",
+  "done_other": "Show {{count}} products"
 }

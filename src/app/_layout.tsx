@@ -20,7 +20,8 @@ import {
   configureForegroundNotifications,
   createExpoNotificationAdapter,
 } from '@/services/notifications/expoAdapter';
-import { spacing } from '@/theme';
+import { ToastHost } from '@/components/Toast';
+import { lightPalette, spacing } from '@/theme';
 import { useTheme } from '@/theme/useTheme';
 
 void SplashScreen.preventAutoHideAsync();
@@ -67,7 +68,7 @@ function Shell() {
       ...DefaultTheme.colors,
       primary: colors.primary,
       background: colors.background,
-      card: colors.surface,
+      card: colors.background,
       text: colors.text,
       border: colors.border,
     },
@@ -79,11 +80,22 @@ function Shell() {
   return (
     <ThemeProvider value={navTheme}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerTitleStyle: { fontWeight: '700' } }}>
+      <Stack
+        screenOptions={{
+          headerTitleStyle: { fontWeight: '700', color: colors.text },
+          headerTintColor: colors.text,
+          headerShadowVisible: false,
+          headerStyle: { backgroundColor: colors.background },
+          contentStyle: { backgroundColor: colors.background },
+          animation: 'slide_from_right',
+          animationDuration: 220,
+        }}
+      >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="product/[id]" options={{ title: t('products:screen.product') }} />
         <Stack.Screen name="product/form" options={{ title: t('products:screen.product') }} />
       </Stack>
+      <ToastHost />
     </ThemeProvider>
   );
 }
@@ -170,16 +182,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: spacing.xl,
     gap: spacing.md,
-    backgroundColor: '#F5F7F4',
+    backgroundColor: lightPalette.background,
   },
-  errorTitle: { fontSize: 20, fontWeight: '700', color: '#1B1F1D' },
-  errorText: { fontSize: 16, color: '#556059' },
+  errorTitle: { fontSize: 20, fontWeight: '700', color: lightPalette.text },
+  errorText: { fontSize: 16, color: lightPalette.textMuted },
   errorButton: {
     minHeight: 48,
     borderRadius: 12,
-    backgroundColor: '#1F7A4D',
+    backgroundColor: lightPalette.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  errorButtonText: { color: '#FFFFFF', fontSize: 17, fontWeight: '600' },
+  errorButtonText: { color: lightPalette.onPrimary, fontSize: 17, fontWeight: '600' },
 });

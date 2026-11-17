@@ -32,8 +32,11 @@ describe('ProductDetail', () => {
     expect(screen.getAllByText('Yogurt').length).toBeGreaterThan(0);
     expect(screen.getByText('Expires in 3 days')).toBeTruthy();
     expect(screen.getByText('19 Oct 2026')).toBeTruthy();
-    expect(screen.getByText('1 Oct 2026')).toBeTruthy();
     expect(screen.getByText('4 pieces')).toBeTruthy();
+    // Less important details stay tucked away until asked for.
+    expect(screen.queryByText('Top shelf')).toBeNull();
+    await fireEvent.press(screen.getByTestId('more-details'));
+    expect(screen.getByText('1 Oct 2026')).toBeTruthy();
     expect(screen.getByText('Refrigerator')).toBeTruthy();
     expect(screen.getByText('Top shelf')).toBeTruthy();
     expect(
@@ -128,6 +131,7 @@ describe('ProductDetail', () => {
 
   it('explains that reminders are off for a product', async () => {
     await open({ remindersEnabled: false });
+    await fireEvent.press(screen.getByTestId('more-details'));
     expect(screen.getByText('Reminders are off for this product.')).toBeTruthy();
   });
 });

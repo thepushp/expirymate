@@ -7,6 +7,9 @@ import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
+import { Collapsible } from '@/components/Collapsible';
+import { FadeIn } from '@/components/FadeIn';
+import { showToast } from '@/components/Toast';
 import { Screen } from '@/components/Screen';
 import { ProductImage } from '@/components/ProductImage';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -16,6 +19,7 @@ import { CATEGORIES, type Product, type Settings } from '@/domain/types';
 import { useApp } from '@/features/app/AppProvider';
 import { displayStorage, displayUnit } from '@/i18n/labels';
 import { useFormat } from '@/i18n/useFormat';
+import { haptics } from '@/services/haptics';
 import { spacing } from '@/theme';
 import { QuantityDialog } from './QuantityDialog';
 
@@ -78,10 +82,21 @@ export function ProductDetail() {
   const brandCategory = [product.brand, t(`common:categories.${product.category}`)]
     .filter(Boolean)
     .join(' · ');
-
   const lifecycle = async (to: 'consumed' | 'discarded' | 'active') => {
     const r = await app.setLifecycle(product.id, to);
-    if (!r.ok) Alert.alert(t('detail.couldNotUpdate'), f.msg(r.error));
+    if (!r.ok) {
+      Alert.alert(t('detail.couldNotUpdate'), f.msg(r.error));
+      return;
+    }
+    if (to === 'discarded') haptics.warning();
+    else haptics.success();
+    showToast(
+      to === 'consumed'
+        ? t('detail.toastConsumed')
+        : to === 'discarded'
+          ? t('detail.toastDiscarded')
+          : t('detail.toastRestored'),
+    );
   };
 
   const confirmDelete = () =>
@@ -92,6 +107,7 @@ export function ProductDetail() {
         style: 'destructive',
         onPress: async () => {
           await app.deleteProduct(product.id);
+          haptics.warning();
           router.back();
         },
       },
@@ -99,53 +115,47 @@ export function ProductDetail() {
 
   return (
     <Screen>
-      <Stack.Screen options={{ title: product.name }} />
-      <Card style={styles.header}>
-        <View style={styles.hero}>
-          <ProductImage
-            testID="detail-image"
-            uri={product.imageUrl}
-            size={160}
-            icon={
-              (CATEGORIES.find((c) => c.key === product.category)?.icon ??
-                'cube-outline') as keyof typeof Ionicons.glyphMap
-            }
-            label={t('detail.imageAlt', { name: product.name })}
-            placeholderLabel={t('detail.imageNone')}
-            errorLabel={t('detail.imageFailed')}
-          />
-        </View>
-        <AppText variant="title" accessibilityRole="header">
-          {product.name}
-        </AppText>
-        <AppText muted>{brandCategory}</AppText>
-        <StatusBadge status={status} />
-        {status.kind === 'expired' || status.kind === 'today' ? (
-          <AppText variant="caption" muted>
-            {t('detail.caution')}
-          </AppText>
-        ) : null}
-      </Card>
-
-      <Card style={styles.details}>
-        <Row label={t('detail.expiryDate')} value={f.date(product.expiryDate)} />
-        {product.purchaseDate ? (
-          <Row label={t('detail.purchased')} value={f.date(product.purchaseDate)} />
-        ) : null}
-        {qty ? <Row label={t('detail.quantity')} value={qty} /> : null}
-        {product.storageLocation ? (
-          <Row label={t('detail.storedIn')} value={displayStorage(i18n, product.storageLocation)} />
-        ) : null}
-        <Row label={t('detail.reminders')} value={reminderSummary(t, product, app.settings)} />
-        {product.barcode ? <Row label={t('detail.barcode')} value={product.barcode} /> : null}
-        {product.notes ? <Row label={t('detail.notes')} value={product.notes} /> : null}
-        {product.statusChangedAt ? (
-          <Row
-            label={product.status === 'consumed' ? t('detail.consumedOn') : t('detail.discardedOn')}
-            value={f.date(product.statusChangedAt.slice(0, 10))}
-          />
-        ) : null}
-      </Card>
+      <Stack.Screen options={{ title: '' }} />
+      <FadeIn>
+        <Card style={styles.header}>
+          <View style={styles.hero}>
+            <ProductImage
+              testID="detail-image"
+              uri={product.imageUrl}
+              size={72}
+              icon={
+                (CATEGORIES.find((c) => c.key === product.category)?.icon ??
+                  'cube-outline') as keyof typeof Ionicons.glyphMap
+              }
+              label={t('detail.imageAlt', { name: product.name })}
+              placeholderLabel={t('detail.imageNone')}
+              errorLabel={t('detail.imageFailed')}
+            />
+            <View style={styles.heroText}>
+              <AppText variant="title" accessibilityRole="header">
+                {product.name}
+              </AppText>
+              <AppText muted>{brandCategory}</AppText>
+            </View>
+          </View>
+          <StatusBadge status={status} />
+          {status.kind === 'expired' || status.kind === 'today' ? (
+            <AppText variant="caption" muted>
+              {t('detail.caution')}
+            </AppText>
+          ) : null}
+          <View style={styles.facts}>
+            <View style={styles.flex}>
+              <Row label={t('detail.expiryDate')} value={f.date(product.expiryDate)} />
+            </View>
+            {qty ? (
+              <View style={styles.flex}>
+                <Row label={t('detail.quantity')} value={qty} />
+              </View>
+            ) : null}
+          </View>
+        </Card>
+      </FadeIn>
 
       <View style={styles.actions}>
         {product.status === 'active' ? (
@@ -155,25 +165,31 @@ export function ProductDetail() {
               icon="checkmark-done"
               onPress={() => void lifecycle('consumed')}
             />
+            <View style={styles.pair}>
+              <Button
+                title={t('detail.edit')}
+                icon="create-outline"
+                variant="secondary"
+                style={styles.flex}
+                onPress={() =>
+                  router.push({ pathname: '/product/form', params: { id: product.id } })
+                }
+              />
+              {product.quantity !== null ? (
+                <Button
+                  title={t('detail.adjustQuantity')}
+                  icon="remove-circle-outline"
+                  variant="secondary"
+                  style={styles.flex}
+                  onPress={() => setQuantityOpen(true)}
+                />
+              ) : null}
+            </View>
             <Button
               title={t('detail.markDiscarded')}
               icon="trash-bin-outline"
-              variant="secondary"
+              variant="ghost"
               onPress={() => void lifecycle('discarded')}
-            />
-            {product.quantity !== null ? (
-              <Button
-                title={t('detail.adjustQuantity')}
-                icon="remove-circle-outline"
-                variant="secondary"
-                onPress={() => setQuantityOpen(true)}
-              />
-            ) : null}
-            <Button
-              title={t('detail.edit')}
-              icon="create-outline"
-              variant="secondary"
-              onPress={() => router.push({ pathname: '/product/form', params: { id: product.id } })}
             />
           </>
         ) : (
@@ -183,10 +199,38 @@ export function ProductDetail() {
             onPress={() => void lifecycle('active')}
           />
         )}
+      </View>
+
+      <Collapsible title={t('detail.more')} testID="more-details">
+        <Card style={styles.details}>
+          {product.purchaseDate ? (
+            <Row label={t('detail.purchased')} value={f.date(product.purchaseDate)} />
+          ) : null}
+          {product.storageLocation ? (
+            <Row
+              label={t('detail.storedIn')}
+              value={displayStorage(i18n, product.storageLocation)}
+            />
+          ) : null}
+          <Row label={t('detail.reminders')} value={reminderSummary(t, product, app.settings)} />
+          {product.barcode ? <Row label={t('detail.barcode')} value={product.barcode} /> : null}
+          {product.notes ? <Row label={t('detail.notes')} value={product.notes} /> : null}
+          {product.statusChangedAt ? (
+            <Row
+              label={
+                product.status === 'consumed' ? t('detail.consumedOn') : t('detail.discardedOn')
+              }
+              value={f.date(product.statusChangedAt.slice(0, 10))}
+            />
+          ) : null}
+        </Card>
+      </Collapsible>
+
+      <View style={styles.footer}>
         <Button
           title={t('detail.addBatch')}
           icon="copy-outline"
-          variant="secondary"
+          variant="ghost"
           onPress={() =>
             router.push({ pathname: '/product/form', params: { copyFrom: product.id } })
           }
@@ -211,9 +255,14 @@ export function ProductDetail() {
 }
 
 const styles = StyleSheet.create({
-  header: { gap: spacing.sm },
-  hero: { alignItems: 'center' },
+  flex: { flex: 1 },
+  header: { gap: spacing.md },
+  hero: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  heroText: { flex: 1, gap: spacing.xs },
+  facts: { flexDirection: 'row', gap: spacing.lg },
   details: { gap: spacing.md },
   row: { gap: 2 },
   actions: { gap: spacing.sm },
+  pair: { flexDirection: 'row', gap: spacing.sm },
+  footer: { gap: spacing.xs, alignItems: 'stretch' },
 });

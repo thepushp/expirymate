@@ -26,6 +26,66 @@ describe('ProductForm — add', () => {
     expect(await productRepo.listAll()).toEqual([]);
   });
 
+  it('starts with only the essentials and keeps everything else under "More details"', async () => {
+    await renderApp(<ProductForm />);
+    expect(screen.getByLabelText('Product name, required')).toBeTruthy();
+    expect(screen.getByLabelText('Groceries & food')).toBeTruthy();
+    expect(screen.getByTestId('expiry-date-field')).toBeTruthy();
+    expect(screen.queryByLabelText('Brand')).toBeNull();
+    expect(screen.queryByLabelText('Quantity')).toBeNull();
+    expect(screen.queryByTestId('purchase-date-field')).toBeNull();
+    await fireEvent.press(screen.getByTestId('more-details'));
+    expect(screen.getByLabelText('Brand')).toBeTruthy();
+    expect(screen.getByLabelText('Quantity')).toBeTruthy();
+    expect(screen.getByTestId('purchase-date-field')).toBeTruthy();
+    expect(screen.getByLabelText('Remind me about this product')).toBeTruthy();
+  });
+
+  it('saves with just a name, category and expiry date, using sensible defaults', async () => {
+    jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const { productRepo } = await renderApp(<ProductForm />);
+    await fireEvent.changeText(screen.getByLabelText('Product name, required'), 'Bread');
+    await fireEvent.press(screen.getByLabelText('Groceries & food'));
+    await pickExpiry(new Date(2026, 10, 30, 12));
+    await fireEvent.press(screen.getByTestId('save-product'));
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+    expect((await productRepo.listAll())[0]).toMatchObject({
+      name: 'Bread',
+      expiryDate: '2026-11-30',
+      quantity: null,
+      purchaseDate: '2026-10-16',
+      remindersEnabled: true,
+      reminderOffsets: [7, 3, 0],
+    });
+  });
+
+  it('sets the expiry date with one tap from the quick options', async () => {
+    jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const { productRepo } = await renderApp(<ProductForm />);
+    await fireEvent.changeText(screen.getByLabelText('Product name, required'), 'Cheese');
+    await fireEvent.press(screen.getByLabelText('Groceries & food'));
+    await fireEvent.press(screen.getByTestId('expiry-shortcut-month'));
+    expect(screen.getByTestId('expiry-shortcut-month').props.accessibilityState.selected).toBe(
+      true,
+    );
+    await fireEvent.press(screen.getByTestId('save-product'));
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+    expect((await productRepo.listAll())[0].expiryDate).toBe('2026-11-16');
+  });
+
+  it('opens "More details" by itself when a hidden field has a problem', async () => {
+    await renderApp(<ProductForm />);
+    await fireEvent.changeText(screen.getByLabelText('Product name, required'), 'Soap');
+    await fireEvent.press(screen.getByLabelText('Other'));
+    await pickExpiry(new Date(2026, 10, 30, 12));
+    await fireEvent.press(screen.getByTestId('more-details'));
+    await fireEvent.changeText(screen.getByLabelText('Quantity'), 'lots');
+    await fireEvent.press(screen.getByTestId('more-details')); // collapse again
+    expect(screen.queryByLabelText('Quantity')).toBeNull();
+    await fireEvent.press(screen.getByTestId('save-product'));
+    expect(screen.getByText('Enter a number, for example 2 or 0.5.')).toBeTruthy();
+  });
+
   it('explains why the expiry date is required', async () => {
     await renderApp(<ProductForm />);
     expect(screen.getByText(/Required in this version/)).toBeTruthy();
@@ -37,6 +97,7 @@ describe('ProductForm — add', () => {
     await fireEvent.changeText(screen.getByLabelText('Product name, required'), '  Greek yogurt ');
     await fireEvent.press(screen.getByLabelText('Groceries & food'));
     await pickExpiry(new Date(2026, 10, 30, 12));
+    await fireEvent.press(screen.getByTestId('more-details'));
     await fireEvent.changeText(screen.getByLabelText('Quantity'), '4');
     await fireEvent.press(screen.getByText('pieces'));
     await fireEvent.press(screen.getByTestId('save-product'));
@@ -63,6 +124,7 @@ describe('ProductForm — add', () => {
     await fireEvent.changeText(screen.getByLabelText('Product name, required'), 'Soap');
     await fireEvent.press(screen.getAllByLabelText('Other')[0]);
     await pickExpiry(new Date(2026, 10, 30, 12));
+    await fireEvent.press(screen.getByTestId('more-details'));
     await fireEvent.changeText(screen.getByLabelText('Quantity'), 'lots');
     pickerControl.next = new Date(2026, 11, 25, 12);
     await fireEvent.press(screen.getByTestId('purchase-date-field'));
@@ -147,6 +209,7 @@ describe('ProductForm — buying date default', () => {
     await fireEvent.changeText(screen.getByLabelText('Product name, required'), 'Tea');
     await fireEvent.press(screen.getByLabelText('Groceries & food'));
     await pickExpiry(new Date(2027, 0, 15, 12));
+    await fireEvent.press(screen.getByTestId('more-details'));
     pickerControl.next = new Date(2026, 10, 1, 12);
     await fireEvent.press(screen.getByTestId('purchase-date-field'));
     await fireEvent.press(screen.getAllByTestId('date-picker-stub').at(-1)!);
@@ -180,6 +243,7 @@ describe('ProductForm — edit', () => {
 
     await fireEvent.changeText(screen.getByLabelText('Product name, required'), 'Oat milk');
     await pickExpiry(new Date(2026, 11, 5, 12));
+    await fireEvent.press(screen.getByTestId('more-details'));
     await fireEvent.press(screen.getByLabelText('3 days before')); // untoggle
     await fireEvent.press(screen.getByTestId('save-product'));
 
@@ -200,6 +264,7 @@ describe('ProductForm — edit', () => {
       params: { id: 'e2' },
     });
     await waitFor(() => expect(notifications.store.size).toBe(3));
+    await fireEvent.press(screen.getByTestId('more-details'));
     await fireEvent(screen.getByLabelText('Remind me about this product'), 'valueChange', false);
     await fireEvent.press(screen.getByTestId('save-product'));
     await waitFor(() => expect(notifications.store.size).toBe(0));

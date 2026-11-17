@@ -52,15 +52,15 @@ const products = [
 describe('language detection', () => {
   it('uses Hindi on a Hindi device when nothing was chosen', async () => {
     await renderApp(<Dashboard />, { deviceLanguages: ['hi-IN', 'en-IN'] });
-    expect(screen.getByText('अपना पहला सामान जोड़ें')).toBeTruthy();
+    expect(screen.getByText('सामान जोड़ें')).toBeTruthy();
   });
   it('falls back to English for unsupported device languages', async () => {
     await renderApp(<Dashboard />, { deviceLanguages: ['fr-FR'] });
-    expect(screen.getByText('Add your first product')).toBeTruthy();
+    expect(screen.getByText('Add product')).toBeTruthy();
   });
   it('a saved choice beats the device language', async () => {
     await renderApp(<Dashboard />, { deviceLanguages: ['hi-IN'], settings: { language: 'en' } });
-    expect(screen.getByText('Add your first product')).toBeTruthy();
+    expect(screen.getByText('Add product')).toBeTruthy();
   });
 });
 
@@ -98,6 +98,7 @@ describe('switching language in Settings', () => {
     );
     await fireEvent.changeText(screen.getByLabelText('Product name, required'), 'My milk');
     await fireEvent.press(screen.getByLabelText('Groceries & food'));
+    await fireEvent.press(screen.getByTestId('more-details'));
     await fireEvent.changeText(screen.getByLabelText('Quantity'), '3');
     await fireEvent.press(screen.getByText('packets'));
     await fireEvent.press(screen.getByTestId('to-hindi'));
@@ -137,7 +138,8 @@ describe('every primary screen renders in Hindi without raw keys', () => {
 
   it('dashboard', async () => {
     await renderApp(<Dashboard />, hi);
-    expect(screen.getByLabelText('कुल सामान: 2')).toBeTruthy();
+    expect(screen.getByText('शुभ प्रभात')).toBeTruthy(); // the fixed test clock is in the morning
+    expect(screen.getByText('2 सामान पर आपका ध्यान चाहिए')).toBeTruthy();
     expect(screen.getByText('जल्द समाप्त होने वाला')).toBeTruthy();
     expect(
       screen.getByText(
@@ -150,6 +152,7 @@ describe('every primary screen renders in Hindi without raw keys', () => {
   it('inventory and expired', async () => {
     await renderApp(<Inventory />, hi);
     expect(screen.getByPlaceholderText('नाम या ब्रांड से खोजें')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('filter-button'));
     expect(screen.getByLabelText('सभी श्रेणियाँ')).toBeTruthy();
     expect(screen.getAllByText('2 सामान').length).toBeGreaterThan(0);
     expect(screen.getByText('18 अक्टू॰ 2026', { exact: false })).toBeTruthy();
@@ -165,6 +168,7 @@ describe('every primary screen renders in Hindi without raw keys', () => {
     await renderApp(<ProductDetail />, { ...hi, params: { id: 'a' } });
     expect(screen.getByText('इस्तेमाल हो गया चिह्नित करें')).toBeTruthy();
     expect(screen.getByText('2 पैकेट')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('more-details'));
     expect(screen.getByText('फ़्रिज')).toBeTruthy();
     expect(screen.getByText(/7 दिन पहले, 3 दिन पहले, समाप्ति के दिन, समय 09:00/)).toBeTruthy();
     expect(allText()).not.toMatch(KEY_LIKE);
@@ -181,6 +185,7 @@ describe('every primary screen renders in Hindi without raw keys', () => {
 
     await renderApp(<Settings />, hi);
     expect(screen.getByText('फ़ोन की अनुमति: फ़ोन से मिल गई है')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('data-section'));
     expect(
       screen.getByText('सारा डेटा सिर्फ़ इसी फ़ोन में रहता है', { exact: false }),
     ).toBeTruthy();
@@ -196,6 +201,7 @@ describe('every primary screen renders in Hindi without raw keys', () => {
 
   it('import/export feedback is localized', async () => {
     const { files } = await renderApp(<Settings />, hi);
+    await fireEvent.press(screen.getByTestId('data-section'));
     files.nextPick = { name: 'x.json', text: 'not json' };
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     await fireEvent.press(screen.getByText('बैकअप डालें (JSON)'));

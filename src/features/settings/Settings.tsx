@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Linking, Platform, StyleSheet, Switch, View } from 'react-native';
+import { Linking, Platform, StyleSheet, View } from 'react-native';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import Constants from 'expo-constants';
 import { useTranslation } from 'react-i18next';
@@ -7,8 +7,10 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Chip } from '@/components/Chip';
+import { Collapsible } from '@/components/Collapsible';
 import { ReminderOffsetsPicker } from '@/components/ReminderOffsetsPicker';
 import { Screen } from '@/components/Screen';
+import { Toggle } from '@/components/Toggle';
 import { AppText } from '@/components/Text';
 import { sampleProducts } from '@/database/seed';
 import { localDateOf } from '@/domain/dates';
@@ -29,7 +31,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <View style={styles.section}>
-      <AppText variant="heading" accessibilityRole="header">
+      <AppText variant="label" muted accessibilityRole="header" style={styles.sectionTitle}>
         {title}
       </AppText>
       <Card style={styles.card}>{children}</Card>
@@ -110,9 +112,8 @@ export function Settings() {
         <View style={styles.switchRow}>
           <View style={styles.flex}>
             <AppText variant="subheading">{t('settings:reminders.master')}</AppText>
-            <AppText muted>{t('settings:reminders.masterHint')}</AppText>
           </View>
-          <Switch
+          <Toggle
             testID="notifications-switch"
             accessibilityLabel={t('settings:reminders.master')}
             value={settings.notificationsEnabled}
@@ -140,15 +141,6 @@ export function Settings() {
               />
             ) : null}
 
-            <AppText variant="subheading">{t('settings:reminders.defaultDays')}</AppText>
-            <AppText variant="caption" muted>
-              {t('settings:reminders.defaultDaysHint')}
-            </AppText>
-            <ReminderOffsetsPicker
-              value={settings.defaultReminderOffsets}
-              onChange={(v) => void app.updateSettings({ defaultReminderOffsets: v })}
-            />
-
             <View style={styles.switchRow}>
               <View style={styles.flex}>
                 <AppText variant="subheading">{t('settings:reminders.time')}</AppText>
@@ -172,6 +164,16 @@ export function Settings() {
               />
             ) : null}
 
+            <Collapsible title={t('settings:reminders.defaultDays')} testID="default-days">
+              <AppText variant="caption" muted>
+                {t('settings:reminders.defaultDaysHint')}
+              </AppText>
+              <ReminderOffsetsPicker
+                value={settings.defaultReminderOffsets}
+                onChange={(v) => void app.updateSettings({ defaultReminderOffsets: v })}
+              />
+            </Collapsible>
+
             <View style={styles.switchRow}>
               <View style={styles.flex}>
                 <AppText variant="subheading">{t('settings:reminders.overdue')}</AppText>
@@ -182,7 +184,7 @@ export function Settings() {
                   })}
                 </AppText>
               </View>
-              <Switch
+              <Toggle
                 testID="overdue-switch"
                 accessibilityLabel={t('settings:reminders.overdue')}
                 value={settings.overdueRepeat}
@@ -191,9 +193,6 @@ export function Settings() {
             </View>
           </>
         ) : null}
-        <AppText variant="caption" muted>
-          {t('settings:reminders.note')}
-        </AppText>
       </Section>
 
       <Section title={t('settings:stock.section')}>
@@ -216,7 +215,6 @@ export function Settings() {
       </Section>
 
       <Section title={t('settings:language.section')}>
-        <AppText muted>{t('settings:language.hint')}</AppText>
         <View style={styles.chips}>
           {SUPPORTED_LANGUAGES.map((code) => (
             <Chip
@@ -229,6 +227,9 @@ export function Settings() {
             />
           ))}
         </View>
+        <AppText variant="caption" muted>
+          {t('settings:language.hint')}
+        </AppText>
       </Section>
 
       <Section title={t('settings:appearance.section')}>
@@ -244,61 +245,71 @@ export function Settings() {
         </View>
       </Section>
 
-      <Section title={t('settings:data.section')}>
-        <AppText muted>{t('settings:data.explain')}</AppText>
-        <Button
-          title={t('settings:data.exportJson')}
-          icon="download-outline"
-          variant="secondary"
-          onPress={() => void exportData(app, t, 'json')}
-        />
-        <Button
-          title={t('settings:data.exportCsv')}
-          icon="grid-outline"
-          variant="secondary"
-          onPress={() => void exportData(app, t, 'csv')}
-        />
-        <Button
-          title={t('settings:data.import')}
-          icon="push-outline"
-          variant="secondary"
-          onPress={() => void importData(app, t)}
-        />
-        <AppText variant="caption" muted>
-          {t('settings:data.importNote')}
-        </AppText>
-      </Section>
-
-      <Section title={t('settings:about.section')}>
-        <AppText>
-          {t('settings:about.version', { version: Constants.expoConfig?.version ?? '' })}
-        </AppText>
-        <AppText variant="caption" muted>
-          {t('settings:about.disclaimer')}
-        </AppText>
-        <AppText variant="caption" muted>
-          {t('settings:about.dataCredit')}
-        </AppText>
-        {__DEV__ ? (
+      <Collapsible title={t('settings:data.section')} testID="data-section">
+        <Card style={styles.card}>
+          <AppText variant="caption" muted>
+            {t('settings:data.explain')}
+          </AppText>
           <Button
-            title={t('settings:about.devSample')}
-            variant="ghost"
-            onPress={() =>
-              void app.importProducts(
-                sampleProducts(localDateOf(app.services.now()), app.services.now()),
-                false,
-              )
-            }
+            title={t('settings:data.exportJson')}
+            icon="download-outline"
+            variant="secondary"
+            onPress={() => void exportData(app, t, 'json')}
           />
-        ) : null}
-      </Section>
+          <Button
+            title={t('settings:data.exportCsv')}
+            icon="grid-outline"
+            variant="secondary"
+            onPress={() => void exportData(app, t, 'csv')}
+          />
+          <Button
+            title={t('settings:data.import')}
+            icon="push-outline"
+            variant="secondary"
+            onPress={() => void importData(app, t)}
+          />
+          <AppText variant="caption" muted>
+            {t('settings:data.importNote')}
+          </AppText>
+        </Card>
+      </Collapsible>
+
+      <Collapsible title={t('settings:about.section')} testID="about-section">
+        <Card style={styles.card}>
+          <AppText>
+            {t('settings:about.version', { version: Constants.expoConfig?.version ?? '' })}
+          </AppText>
+          <AppText variant="caption" muted>
+            {t('settings:about.disclaimer')}
+          </AppText>
+          <AppText variant="caption" muted>
+            {t('settings:reminders.note')}
+          </AppText>
+          <AppText variant="caption" muted>
+            {t('settings:about.dataCredit')}
+          </AppText>
+          {__DEV__ ? (
+            <Button
+              title={t('settings:about.devSample')}
+              variant="ghost"
+              onPress={() =>
+                void app.importProducts(
+                  sampleProducts(localDateOf(app.services.now()), app.services.now()),
+                  false,
+                )
+              }
+            />
+          ) : null}
+        </Card>
+      </Collapsible>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  section: { gap: spacing.sm },
+  section: { gap: spacing.xs },
+  sectionTitle: { paddingHorizontal: spacing.xs },
   card: { gap: spacing.md },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
