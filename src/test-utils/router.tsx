@@ -12,6 +12,11 @@ export const expoRouterMock = {
   useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
   Stack: { Screen: () => null },
+  /** Runs the effect when the screen mounts, like focus does for a screen that is already showing. */
+  useFocusEffect: (effect: () => void | (() => void)) => {
+    const React = require('react');
+    React.useEffect(effect, [effect]);
+  },
 };
 
 /** What the stubbed native date picker returns when the user "picks" a date. */

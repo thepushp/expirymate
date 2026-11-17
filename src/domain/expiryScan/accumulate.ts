@@ -1,5 +1,6 @@
 import { finalizePackaging } from './parse';
 import type {
+  BrandCandidate,
   CodeCandidate,
   DateCandidate,
   ParsedPackaging,
@@ -19,6 +20,7 @@ export interface Accumulator {
   batch: Map<string, TextCandidate>;
   codes: Map<string, CodeCandidate>;
   names: Map<string, { value: string; votes: number }>;
+  brands: Map<string, BrandCandidate>;
   shelfLife: Map<string, ShelfLife>;
 }
 
@@ -31,6 +33,7 @@ export function createAccumulator(): Accumulator {
     batch: new Map(),
     codes: new Map(),
     names: new Map(),
+    brands: new Map(),
     shelfLife: new Map(),
   };
 }
@@ -67,6 +70,16 @@ export function addFrame(acc: Accumulator, frame: ParsedPackaging): void {
       votes: (have?.votes ?? 0) + 1,
     });
   }
+  for (const b of frame.brands) {
+    const key = b.value.trim().toLowerCase();
+    const have = acc.brands.get(key);
+    acc.brands.set(key, {
+      value: have?.value ?? b.value,
+      // A trademark mark outranks "marketed by", whichever frame showed it.
+      source: have?.source === 'trademark' || b.source === 'trademark' ? 'trademark' : 'company',
+      votes: (have?.votes ?? 0) + 1,
+    });
+  }
   if (frame.name) {
     const key = frame.name.value.trim().toLowerCase();
     const have = acc.names.get(key);
@@ -98,6 +111,9 @@ export function mergeFrames(acc: Accumulator): ParsedPackaging {
   const placed = new Set([...expiry, ...manufacturing].map((c) => c.date));
   const unlabeled = ranked(acc.unlabeled.values(), acc.frames).filter((c) => !placed.has(c.date));
   const name = ranked(acc.names.values(), acc.frames)[0];
+  const brands = ranked(acc.brands.values(), acc.frames).sort(
+    (a, b) => Number(b.source === 'trademark') - Number(a.source === 'trademark'),
+  );
   return {
     expiry,
     manufacturing,
@@ -105,7 +121,10 @@ export function mergeFrames(acc: Accumulator): ParsedPackaging {
     batch: ranked(acc.batch.values(), acc.frames),
     codes: ranked(acc.codes.values(), acc.frames),
     name: name ? { value: name.value, confidence: 'verify', votes: name.votes } : null,
-    brand: null,
+    brand: brands[0]
+      ? { value: brands[0].value, confidence: 'verify', votes: brands[0].votes }
+      : null,
+    brands,
     shelfLife: ranked(acc.shelfLife.values(), acc.frames)[0] ?? null,
   };
 }

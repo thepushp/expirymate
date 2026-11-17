@@ -34,7 +34,9 @@
     "change": "Change",
     "ok": "OK"
   },
-  "field": { "required": "{{label}}, required" },
+  "field": {
+    "required": "{{label}}, required"
+  },
   "categories": {
     "food": "Groceries & food",
     "medicine": "Medicines",
@@ -121,5 +123,8 @@
     "startupDataSafe": "Your data has not been changed. Close and reopen the app to try again.",
     "dbOpenFailed": "The database could not be opened.",
     "tryAgain": "Try again"
+  },
+  "exit": {
+    "pressBackAgain": "Press back again to exit"
   }
 }

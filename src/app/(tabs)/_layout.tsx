@@ -68,8 +68,6 @@ export default function TabsLayout() {
               : t('tabs.inventory'),
         }}
       />
-      {/* Reached from Home and Inventory instead of taking a permanent tab. */}
-      <Tabs.Screen name="expired" options={{ title: t('tabs.expired'), href: null }} />
       <Tabs.Screen
         name="settings"
         options={{ title: t('tabs.settings'), tabBarIcon: icon('settings-outline', 'settings') }}

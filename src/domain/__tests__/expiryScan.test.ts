@@ -459,3 +459,71 @@ describe('parsePackaging: code-like text as a batch number', () => {
     expect(batchOf(text)).toEqual([]);
   });
 });
+
+describe('parsePackaging: brand from a trademark or a company line', () => {
+  const brandOf = (...texts: string[]) => parsePackaging(lines(...texts)).brand;
+  const parsedWith = (input: OcrLine[]) => parsePackaging(input);
+
+  it.each([
+    ['Amul®', 'Amul'],
+    ['AMUL ®', 'AMUL'],
+    ['Amul™', 'Amul'],
+    ['Amul TM', 'Amul'],
+    ['Amul (R)', 'Amul'],
+    ['Amul (TM)', 'Amul'],
+    ['Amul©', 'Amul'], // OCR often returns © for ®
+    ['Nestlé® KitKat', 'Nestlé'],
+    ['Cadbury Dairy Milk ®', 'Cadbury Dairy Milk'],
+    ['Fresh Amul® butter', 'Amul'],
+  ])('%s → brand %s', (text, expected) => {
+    expect(brandOf(text)).toEqual({ value: expected, confidence: 'verify' });
+  });
+
+  it('joins a symbol that the OCR put on a line of its own to the line above', () => {
+    expect(brandOf('Amul', '®')?.value).toBe('Amul');
+  });
+
+  it.each([
+    ['This is a registered trademark of Ferrero S.p.A.', 'Ferrero S.p.A'],
+    ['Trademark of Parle Products Pvt. Ltd., India', 'Parle Products'],
+  ])('%s → %s', (text, expected) => {
+    expect(brandOf(text)?.value).toBe(expected);
+  });
+
+  it('falls back to the company on a marketed-by / manufactured-by line', () => {
+    expect(brandOf('Marketed by: Gujarat Co-operative Milk Marketing Federation Ltd')?.value).toBe(
+      'Gujarat Co-operative Milk Marketing Federation',
+    );
+    expect(brandOf('Manufactured by', 'Parle Products Pvt. Ltd.')?.value).toBe('Parle Products');
+  });
+
+  it('prefers a trademark over a company name', () => {
+    expect(brandOf('Marketed by: Gujarat Co-operative Ltd', 'Amul®')?.value).toBe('Amul');
+  });
+
+  it('keeps the logo text out of the product name', () => {
+    const r = parsedWith([
+      { text: 'AMUL®', top: 10, height: 120 },
+      { text: 'Toned Milk', top: 200, height: 60 },
+    ]);
+    expect(r.brand?.value).toBe('AMUL');
+    expect(r.name?.value).toBe('Toned Milk');
+  });
+
+  it('has no name when the only big text is the logo', () => {
+    const r = parsedWith([{ text: 'AMUL®', top: 10, height: 120 }]);
+    expect(r.brand?.value).toBe('AMUL');
+    expect(r.name).toBeNull();
+  });
+
+  it.each([
+    ['Vitamin B12'],
+    ['Net weight 500 g'],
+    ['Keep refrigerated'],
+    ['Rich in R and D'],
+    ['®'],
+    ['™'],
+  ])('does not invent a brand from "%s"', (text) => {
+    expect(brandOf(text)).toBeNull();
+  });
+});

@@ -1,5 +1,6 @@
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { BackHandler } from 'react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 
 import { makeProduct } from '@/test-utils/fixtures';
 import { mockRouter } from '@/test-utils/router';
@@ -114,5 +115,55 @@ describe('Dashboard', () => {
     expect(screen.getByText(/blocked/i)).toBeTruthy();
     expect(screen.getByText('Open phone settings')).toBeTruthy();
     expect(notifications.store.size).toBe(0);
+  });
+});
+
+describe('Back on Home', () => {
+  // Android runs the newest Back handler first; if none consumes the press, the app is closed.
+  type Handler = Parameters<typeof BackHandler.addEventListener>[1];
+  const handlers: Handler[] = [];
+  let exitApp: jest.SpyInstance;
+  const pressBack = () => {
+    const consumed = [...handlers].reverse().some((h) => h(undefined as never));
+    if (!consumed) BackHandler.exitApp();
+  };
+  beforeEach(() => {
+    handlers.length = 0;
+    jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
+      handlers.push(handler);
+      return { remove: () => handlers.splice(handlers.indexOf(handler), 1) };
+    });
+    exitApp = jest.spyOn(BackHandler, 'exitApp').mockImplementation(() => {});
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('asks once before leaving the app, and leaves on a second press', async () => {
+    let now = 1_000_000;
+    jest.spyOn(Date, 'now').mockImplementation(() => now);
+    await renderApp(<Dashboard />);
+
+    await act(async () => pressBack());
+    expect(exitApp).not.toHaveBeenCalled(); // first press only warns
+    now += 800;
+    await act(async () => pressBack());
+    expect(exitApp).toHaveBeenCalledTimes(1); // second press, soon after, leaves
+  });
+
+  it('warns again when the second press comes too late', async () => {
+    let now = 1_000_000;
+    jest.spyOn(Date, 'now').mockImplementation(() => now);
+    await renderApp(<Dashboard />);
+
+    await act(async () => pressBack());
+    now += 5000;
+    await act(async () => pressBack());
+    expect(exitApp).not.toHaveBeenCalled();
+  });
+
+  it('stops intercepting Back when Home is no longer showing', async () => {
+    const { unmount } = await renderApp(<Dashboard />);
+    expect(handlers).toHaveLength(1);
+    await unmount();
+    expect(handlers).toHaveLength(0);
   });
 });

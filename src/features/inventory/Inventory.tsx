@@ -37,30 +37,28 @@ function activeFilterCount(q: InventoryQuery): number {
   );
 }
 
+const STATUS_PRESETS = ['all', 'soon', 'low', 'expired', 'today', 'safe'] as const;
+type StatusPreset = (typeof STATUS_PRESETS)[number];
+const isStatusPreset = (s: string | undefined): s is StatusPreset =>
+  STATUS_PRESETS.includes(s as StatusPreset);
+const presetQuery = (s: string | undefined): InventoryQuery =>
+  isStatusPreset(s) ? { ...DEFAULT_QUERY, status: s } : DEFAULT_QUERY;
+
 export function Inventory() {
   const { colors } = useTheme();
   const { t } = useTranslation(['inventory', 'common']);
   const { products, today, settings } = useApp();
   const params = useLocalSearchParams<{ status?: string; k?: string }>();
-  const [query, setQuery] = useState<InventoryQuery>(DEFAULT_QUERY);
+  // The tab is created the first time it is opened, with Home's filter already in its params.
+  const [query, setQuery] = useState<InventoryQuery>(() => presetQuery(params.status));
   const [sheetOpen, setSheetOpen] = useState(false);
 
-  // Apply a status preset passed by Home. `k` changes on every tap so repeats re-apply.
+  // A later tap on a Home tile (the tab is already open) changes the key, so the filter is applied again.
   const presetKey = `${params.status ?? ''}|${params.k ?? ''}`;
   const [appliedKey, setAppliedKey] = useState(presetKey);
   if (presetKey !== appliedKey) {
     setAppliedKey(presetKey);
-    const s = params.status;
-    if (
-      s === 'all' ||
-      s === 'soon' ||
-      s === 'low' ||
-      s === 'expired' ||
-      s === 'today' ||
-      s === 'safe'
-    ) {
-      setQuery({ ...DEFAULT_QUERY, status: s });
-    }
+    if (isStatusPreset(params.status)) setQuery(presetQuery(params.status));
   }
 
   const results = useMemo(

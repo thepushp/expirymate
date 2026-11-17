@@ -7,6 +7,7 @@ beforeEach(() => {
   autoScanConfig.enabled = false;
   autoScanConfig.intervalMs = 5;
   autoScanConfig.maxFrames = 40;
+  autoScanConfig.idleFrames = 8;
   autoScanConfig.maxFailures = 3;
 });
 

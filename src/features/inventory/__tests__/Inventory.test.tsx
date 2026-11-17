@@ -99,6 +99,23 @@ describe('Inventory', () => {
   });
 });
 
+describe('Inventory opened from a Home tile', () => {
+  // The Inventory tab is created the first time it is visited, with the tile's filter already in its params.
+  it.each([
+    ['expired', ['aspirin']],
+    ['soon', ['milk']],
+    ['all', ['aspirin', 'milk', 'rice']],
+  ])('applies the "%s" filter the very first time the screen opens', async (status, expected) => {
+    await renderApp(<Inventory />, { products, params: { status, k: '1' } });
+    expect(listed()).toEqual(expected);
+  });
+
+  it('ignores a status it does not know', async () => {
+    await renderApp(<Inventory />, { products, params: { status: 'bogus', k: '1' } });
+    expect(listed()).toEqual(['aspirin', 'milk', 'rice']);
+  });
+});
+
 describe('ExpiredList', () => {
   it('shows only expired active products and lets the user clear them', async () => {
     const { productRepo, notifications } = await renderApp(<ExpiredList />, { products });

@@ -64,14 +64,35 @@ interface Props {
  * was seen yet. Everything ends on a single review screen.
  */
 export function ScanProductModal({ visible, onClose, onUse }: Props) {
+  // The phone's Back button asks the screen inside first: from the review it goes back to the camera.
+  const back = useRef<(() => boolean) | null>(null);
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      {visible ? <Body onClose={onClose} onUse={onUse} /> : null}
+    <Modal
+      testID="scan-modal"
+      visible={visible}
+      animationType="slide"
+      onRequestClose={() => {
+        if (!back.current?.()) onClose();
+      }}
+    >
+      {visible ? (
+        <Body
+          onClose={onClose}
+          onUse={onUse}
+          registerBack={(handler) => {
+            back.current = handler;
+          }}
+        />
+      ) : null}
     </Modal>
   );
 }
 
-function Body({ onClose, onUse }: Omit<Props, 'visible'>) {
+function Body({
+  onClose,
+  onUse,
+  registerBack,
+}: Omit<Props, 'visible'> & { registerBack: (handler: (() => boolean) | null) => void }) {
   const { colors } = useTheme();
   const { t } = useTranslation('scan');
   const { t: tc } = useTranslation('common');
@@ -84,7 +105,9 @@ function Body({ onClose, onUse }: Omit<Props, 'visible'>) {
   const [lookup, setLookup] = useState<BarcodeLookup | null>(null);
   const [torch, setTorch] = useState(false);
   const [live, setLive] = useState<ParsedPackaging | null>(null);
-  const [paused, setPaused] = useState(false);
+  /** Why hands-free reading stopped: the frame limit (battery) or nothing new left to find. */
+  const [pause, setPause] = useState<'battery' | 'idle' | null>(null);
+  const paused = pause !== null;
   const [autoOff, setAutoOff] = useState(false);
   const [manual, setManual] = useState('');
   const [manualError, setManualError] = useState<string | undefined>();
@@ -227,7 +250,7 @@ function Body({ onClose, onUse }: Omit<Props, 'visible'>) {
     busy.current = false;
     acc.current = createAccumulator();
     setLive(null);
-    setPaused(false);
+    setPause(null);
     setPhase({ name: 'capture' });
   };
 
@@ -281,11 +304,22 @@ function Body({ onClose, onUse }: Omit<Props, 'visible'>) {
 
   const granted = permission?.granted === true;
 
+  // Back from the review returns to the camera (like "Scan again") instead of throwing the review away.
+  useEffect(() => {
+    registerBack(() => {
+      if (phase.name !== 'review') return false;
+      scanAgain();
+      return true;
+    });
+    return () => registerBack(null);
+  });
+
   // Hands-free reading: while the camera is up, read a small photo every moment and stop as soon as the
   // expiry date has been seen twice. Blurred frames are outvoted by the clear ones (see accumulate.ts).
-  const latest = useRef({ goReview, adoptBarcode });
+  const barcodeFound = lookup?.status === 'found';
+  const latest = useRef({ goReview, adoptBarcode, barcodeFound });
   useEffect(() => {
-    latest.current = { goReview, adoptBarcode };
+    latest.current = { goReview, adoptBarcode, barcodeFound };
   });
   const scanning = phase.name === 'capture' && granted && !paused && !autoOff;
   useEffect(() => {
@@ -293,6 +327,8 @@ function Body({ onClose, onUse }: Omit<Props, 'visible'>) {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let failures = 0;
+    let idle = 0; // frames in a row that found nothing new
+    let lastFindings = '';
     const frame = async () => {
       if (cancelled || busy.current || !camera.current) return;
       busy.current = true;
@@ -312,8 +348,19 @@ function Body({ onClose, onUse }: Omit<Props, 'visible'>) {
         addFrame(acc.current, parseFrame(lines));
         const resolved = resolveFrames(acc.current);
         setLive(resolved);
-        if (isStable(resolved)) latest.current.goReview(resolved);
-        else if (acc.current.frames >= autoScanConfig.maxFrames) setPaused(true);
+        const findings = findingsKey(resolved);
+        idle = findings === lastFindings ? idle + 1 : 0;
+        lastFindings = findings;
+        if (isStable(resolved)) {
+          latest.current.goReview(resolved);
+        } else if (idle >= autoScanConfig.idleFrames && hasFindings(resolved)) {
+          // Everything this pack will give has been read: stop photographing and show it.
+          latest.current.goReview(resolved);
+        } else if (idle >= autoScanConfig.idleFrames && latest.current.barcodeFound) {
+          setPause('idle'); // only the barcode is known and the camera sees nothing else to read
+        } else if (acc.current.frames >= autoScanConfig.maxFrames) {
+          setPause('battery');
+        }
       } catch (e) {
         if (cancelled) return; // the scanner was closed while this frame was still being read
         if (e instanceof OcrError && e.reason === 'unavailable') setAutoOff(true);
@@ -391,8 +438,8 @@ function Body({ onClose, onUse }: Omit<Props, 'visible'>) {
           {lookup ? <BarcodeCard lookup={lookup} showExpiryNote {...lookupProps} /> : null}
           {granted ? (
             <AppText muted accessibilityLiveRegion="polite" testID="scan-hint">
-              {paused
-                ? t('details.paused')
+              {pause
+                ? t(pause === 'idle' ? 'details.pausedIdle' : 'details.paused')
                 : autoScanConfig.enabled && !autoOff
                   ? t('details.instructionsAuto')
                   : t('details.instructions')}
@@ -414,7 +461,7 @@ function Body({ onClose, onUse }: Omit<Props, 'visible'>) {
               variant="secondary"
               onPress={() => {
                 acc.current = createAccumulator();
-                setPaused(false);
+                setPause(null);
               }}
             />
           ) : null}
@@ -541,11 +588,25 @@ function Body({ onClose, onUse }: Omit<Props, 'visible'>) {
 function hasFindings(p: ParsedPackaging): boolean {
   return !!(
     p.name ||
+    p.brand ||
     p.expiry.length ||
     p.manufacturing.length ||
     p.batch.length ||
     p.unlabeled.length
   );
+}
+
+/** What has been read, ignoring how many frames agreed, so "nothing new" can be told from "more votes". */
+function findingsKey(p: ParsedPackaging): string {
+  return JSON.stringify([
+    p.name?.value,
+    p.brand?.value,
+    p.expiry.map((c) => c.date),
+    p.manufacturing.map((c) => c.date),
+    p.unlabeled.map((c) => c.date),
+    p.batch.map((b) => b.value),
+    p.shelfLife && [p.shelfLife.amount, p.shelfLife.unit],
+  ]);
 }
 
 const styles = StyleSheet.create({

@@ -140,6 +140,16 @@ text, but never over something the user typed.
     month/year manufacturing date the earliest possible expiry is used;
   - an unlabelled letters+digits code as the batch number (never a barcode, FSSAI/PIN/phone number, weight or price);
   - a printed expiry is never overridden by any guess, and three or more unlabelled dates are never guessed from.
+- **Brand / company:** a word next to a trademark mark (™ ® © ℠ (R) (TM) TM) is taken as the brand (a mark in the middle
+  of a line names the one word before it; at the end of a line, the capitalised name before it). Next come "registered
+  trademark of X" and, as a weaker fallback, the company on a "Marketed / Manufactured / Packed by" line (legal
+  endings like Pvt. Ltd. are dropped). Logo lines are kept out of the product name. The barcode database's brand wins
+  when there is one; every OCR brand is flagged "Needs verification". A logo drawn as a picture rather than text cannot
+  be read at all.
+- **Stops when there is nothing more to find:** the camera stops photographing as soon as the expiry date has been seen
+  twice, or after 8 frames in a row (`idleFrames`) that found nothing new once something has been read. In the second
+  case the review opens; with only a barcode known it pauses instead. An empty view keeps looking until the 40-frame
+  limit.
 - **Blurred or glary frames:** the camera cannot measure blur, so every frame is read and the readings are _voted_
   (`domain/expiryScan/accumulate.ts`). A reading seen in two frames is trusted; one-off garbage from a blurred frame is
   dropped once something has repeated. A heavily blurred pack that never gives a repeatable reading still needs a
@@ -177,6 +187,21 @@ it cancels stale/changed ones and schedules missing ones, using stable identifie
 runs after every data/settings change, on app start and when the app returns to the foreground, serialized so overlapping
 triggers cannot duplicate. Only the soonest 60 reminders are scheduled (iOS caps pending notifications at 64); opening
 the app refills the window. Without permission nothing is scheduled and the app works normally.
+
+### Navigation and the Back button
+
+- **Do not hide a tab with `href: null`.** In this Expo Router version it becomes React Navigation's `hidden` tab,
+  and navigating to a hidden tab redirects away (the Expired tile used to land back on Home). Screens reached from
+  elsewhere, like `Expired` and `product/*`, are plain screens in the root stack (`src/app/expired.tsx`).
+- The root layout exports `unstable_settings = { initialRouteName: '(tabs)' }`, so Home is always underneath: opening
+  the app straight onto an inner screen (a link) and pressing Back goes Home instead of leaving the app.
+- Back from another tab goes to Home. Back on Home shows "Press back again to exit" and leaves on a second press within
+  two seconds (`useDoubleBackToExit`). Back in the scanner's review goes back to the camera; from the camera it closes.
+- `android.predictiveBackGestureEnabled` is `false` (the Expo default): the predictive-back opt-in changes how Android
+  13-15 delivers Back to the app, and it could not be tested on those versions. Re-enable only after testing on them.
+- Home tiles open the lists they count: "Expiring in 7 days" is every active product expiring today or within the
+  warning window ("Expires today" stays available as the narrower filter), and a tile's filter is applied even the
+  first time the Inventory tab is opened.
 
 ## Platform notes and limitations
 

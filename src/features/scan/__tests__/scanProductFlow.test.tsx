@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable } from 'react-native';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { cameraControl } from '@/test-utils/camera';
 import { ocrControl } from '@/test-utils/ocr';
@@ -277,5 +277,38 @@ describe('Scan expiry details: nothing readable, failures and permissions', () =
     await fireEvent.press(screen.getByTestId('open'));
     expect(screen.getByText(/Camera access is blocked/)).toBeTruthy();
     expect(screen.getByText('Open phone settings')).toBeTruthy();
+  });
+});
+
+describe('Back button inside the scanner', () => {
+  const pressBack = () =>
+    act(async () => {
+      screen.getByTestId('scan-modal').props.onRequestClose();
+    });
+
+  it('steps from the review back to the camera, and only then closes the scanner', async () => {
+    const { onClose } = await open();
+    ocrControl.lines = SAMPLE;
+    await capture();
+    await pressBack();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByTestId('scan-details-capture')).toBeTruthy();
+    await pressBack();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes straight away from the camera view', async () => {
+    const { onClose } = await open();
+    await pressBack();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes from the error screen', async () => {
+    const { onClose } = await open();
+    ocrControl.error = new Error('boom');
+    await fireEvent.press(screen.getByTestId('scan-details-capture'));
+    await waitFor(() => expect(screen.getByTestId('scan-details-error')).toBeTruthy());
+    await pressBack();
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

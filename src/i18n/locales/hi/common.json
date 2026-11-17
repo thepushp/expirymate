@@ -14,7 +14,12 @@
     "10": "नव॰",
     "11": "दिस॰"
   },
-  "tabs": { "home": "होम", "inventory": "सामान", "expired": "समाप्त", "settings": "सेटिंग्स" },
+  "tabs": {
+    "home": "होम",
+    "inventory": "सामान",
+    "expired": "समाप्त",
+    "settings": "सेटिंग्स"
+  },
   "expiredBadge_one": "समाप्त, {{count}} सामान",
   "expiredBadge_other": "समाप्त, {{count}} सामान",
   "actions": {
@@ -29,7 +34,9 @@
     "change": "बदलें",
     "ok": "ठीक है"
   },
-  "field": { "required": "{{label}}, ज़रूरी" },
+  "field": {
+    "required": "{{label}}, ज़रूरी"
+  },
   "categories": {
     "food": "किराना और खाने का सामान",
     "medicine": "दवाइयाँ",
@@ -116,5 +123,8 @@
     "startupDataSafe": "आपका डेटा नहीं बदला है। ऐप बंद करके दोबारा खोलें।",
     "dbOpenFailed": "डेटाबेस खोला नहीं जा सका।",
     "tryAgain": "फिर से कोशिश करें"
+  },
+  "exit": {
+    "pressBackAgain": "बाहर निकलने के लिए फिर से बैक दबाएँ"
   }
 }

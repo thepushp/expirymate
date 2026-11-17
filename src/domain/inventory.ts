@@ -43,7 +43,11 @@ export function filterInventory(
       if (q.status === 'low') return isLowStock(p, lowStockThreshold);
       if (q.status !== 'all') {
         const kind: StatusKind = getExpiryStatus(p, today, warningDays).kind;
-        if (kind !== q.status) return false;
+        // "Expiring soon" is everything inside the warning window, today included, so it matches what Home counts.
+        // "Expires today" remains available as the narrower choice.
+        const matches =
+          q.status === 'soon' ? kind === 'soon' || kind === 'today' : kind === q.status;
+        if (!matches) return false;
       }
     }
     return true;

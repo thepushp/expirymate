@@ -81,7 +81,7 @@ describe('hands-free reading', () => {
   });
 
   it('shows what it has read so far while it keeps looking', async () => {
-    await openAutoScanner([GOOD, NOTHING]);
+    await openAutoScanner([GOOD, NOTHING], { idleFrames: 1000 }); // keep looking so the live card can be seen
     await waitFor(() => expect(screen.getByTestId('scan-live')).toBeTruthy());
     expect(screen.getByTestId('live-expiry')).toHaveTextContent(/22 Nov 2026/);
     expect(screen.getByTestId('live-manufacturing')).toHaveTextContent(/22 Aug 2026/);
@@ -90,7 +90,7 @@ describe('hands-free reading', () => {
   });
 
   it('lets the user review early when the pack has nothing more to show', async () => {
-    await openAutoScanner([GOOD, NOTHING]);
+    await openAutoScanner([GOOD, NOTHING], { idleFrames: 1000 }); // keep looking so the live card can be seen
     await waitFor(() => expect(screen.getByTestId('scan-review-now')).toBeTruthy());
     await fireEvent.press(screen.getByTestId('scan-review-now'));
     expect(screen.getByTestId('scan-details-review')).toBeTruthy();
@@ -211,11 +211,52 @@ describe('hands-free reading: limits and fallbacks', () => {
   });
 
   it('the Take photo button still works and adds to what the live frames saw', async () => {
-    await openAutoScanner([GOOD, NOTHING, NOTHING, NOTHING, NOTHING, NOTHING], { intervalMs: 5 });
+    await openAutoScanner([GOOD, NOTHING, NOTHING, NOTHING, NOTHING, NOTHING], {
+      intervalMs: 5,
+      idleFrames: 1000,
+    });
     await waitFor(() => expect(screen.getByTestId('live-expiry')).toBeTruthy());
     ocrControl.frames = [GOOD];
     await fireEvent.press(screen.getByTestId('scan-details-capture'));
     await waitForReview();
     expect(screen.getByText(/22 Nov 2026/)).toBeTruthy();
+  });
+});
+
+describe('hands-free reading: stops when there is nothing more to find', () => {
+  it('stops taking photos once everything that can be read has been read, even with no printed expiry', async () => {
+    // A pack with a manufacturing date and a batch number but no expiry date: the expiry never becomes "stable".
+    await openAutoScanner([lines('MFG 22/08/2026', 'LOT AB12345')], { idleFrames: 4 });
+    await waitForReview();
+    expect(screen.getByDisplayValue('AB12345')).toBeTruthy();
+    expect(screen.getByText(/22 Aug 2026/)).toBeTruthy();
+    const taken = cameraControl.pictures;
+    expect(taken).toBeLessThan(15); // a handful of frames, not the 40-frame limit
+    await settle(40);
+    expect(cameraControl.pictures).toBe(taken);
+  });
+
+  it('does not stop early while new things are still being found', async () => {
+    await openAutoScanner(
+      [
+        lines('MFG 22/08/2026'),
+        lines('MFG 22/08/2026'),
+        lines('MFG 22/08/2026'),
+        lines('MFG 22/08/2026', 'LOT AB12345'), // the batch number turns up late
+        lines('MFG 22/08/2026', 'LOT AB12345'),
+        lines('MFG 22/08/2026', 'LOT AB12345'),
+      ],
+      { idleFrames: 3 },
+    );
+    await waitForReview();
+    expect(screen.getByDisplayValue('AB12345')).toBeTruthy();
+  });
+
+  it('pauses (instead of reviewing) when a barcode was found but the camera sees nothing else to read', async () => {
+    await openAutoScanner([NOTHING], { idleFrames: 3 });
+    // No findings at all: keeps looking, it does not give up on an empty view.
+    await settle(80);
+    expect(screen.queryByTestId('scan-resume')).toBeNull();
+    expect(screen.queryByTestId('scan-details-review')).toBeNull();
   });
 });

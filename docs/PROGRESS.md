@@ -131,3 +131,38 @@ app showed as "blocked" with no way to allow. Now mapped to "not requested yet" 
 - NOT verified: hands-free reading with real text in front of a real camera (the emulator's virtual scene has none),
   that every temporary frame is deleted on a device (cache not inspectable on a production build; covered by unit
   tests), preview flicker or slowness from repeated `takePictureAsync` on real phones, battery use, iOS.
+
+## Idle stop and brand from trademark marks (2026-11-17)
+
+- Fixed: hands-free reading used to keep photographing when the expiry date never became stable (a pack with no printed
+  expiry, or only a barcode and batch). It now stops after `idleFrames` (8) frames with nothing new once something has
+  been read, opening the review (or pausing with "Keep reading" if only a barcode is known).
+- Added: brand from ™ ® © ℠ (R) (TM) TM marks, "registered trademark of", and a "marketed/manufactured by" company
+  fallback; logo lines excluded from the product name; brand voted across frames; brand row in the live card.
+- Automated: `npm run check`: **525 tests / 30 suites passed**.
+- Android emulator, release build, real ML Kit on a generated image with an "AMUL®" logo, "Toned Milk", two unlabelled
+  dates, `B2209A` and a "Marketed by" line: brand **AMUL** (needs verification), name **Toned Milk** (logo kept out),
+  manufacturing 22 Aug 2026 and expiry 22 Aug 2027 (both "guessed from the order", must be confirmed), batch **B2209A**
+  (needs verification). The "Marketed by" company was correctly ignored in favour of the trademark. Nothing was saved.
+- NOT verified on a device: the idle stop with real camera frames (covered by tests), how ML Kit renders ® / ™ on real,
+  curved or low-contrast logos, and logos that are pictures rather than text.
+
+## Expired tile, tile filters and the Back button (2026-11-17)
+
+- **Expired tile did nothing** (root cause): `Expired` was a tab hidden with `href: null`; in this Expo Router version
+  that becomes a `hidden` tab and navigating to it redirects away (Expo's own source carries a TODO about the new
+  redirect behaviour; the docs still describe the old one). Reproduced on a release build: tapping the tile, and a deep
+  link to `/expired`, both ended on Home. Fixed by making Expired a normal root-stack screen.
+- **Inventory ignored a tile's filter on the first visit** (root cause): the tab is created lazily with the filter
+  already in its params, and the code only applied it when the params changed. Fixed; tested for every preset.
+- **"Expiring in 7 days" showed fewer items than it counted** (root cause): the tile counts today + soon (7) but its
+  filter matched only "soon" (5). "Expiring soon" now includes today; a test ties all four tiles' counts to their lists.
+- **Back closing the app**: reproduced one concrete case, opening the app straight onto an inner screen by link, where
+  Back left the app because nothing was underneath. Fixed with `initialRouteName: '(tabs)'`. Also added: confirm before
+  leaving from Home, Back in the scanner review returns to the camera. NOT reproduced: Back closing the app from
+  ordinary tab or stack screens, on Android 16 and 17 emulators (button keycode); an edge-swipe test was inconclusive.
+  `predictiveBackGestureEnabled` was switched off as a precaution for Android 13-15, which could not be tested.
+- Automated: `npm run check`: **543 tests / 31 suites passed**.
+- Android emulator (release build, Android 17): Expired tile opens the Expired list (2 items) with a back arrow and Back
+  returns to Home; the 7-day tile opens exactly 7 products on the first visit; a link cold start onto the Add form then
+  Back ends on Home; Back on Home shows "Press back again to exit" and a second press leaves.

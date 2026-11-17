@@ -121,6 +121,7 @@
     "live": {
       "title": "Found so far",
       "several": "more than one date"
-    }
+    },
+    "pausedIdle": "Nothing new is being found, so it stopped reading. Tap “Keep reading” to continue."
   }
 }

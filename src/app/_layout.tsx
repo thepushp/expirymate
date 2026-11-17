@@ -27,6 +27,12 @@ import { useTheme } from '@/theme/useTheme';
 void SplashScreen.preventAutoHideAsync();
 configureForegroundNotifications();
 
+/**
+ * Whatever screen the app opens on (a link, a reminder), Home is underneath it, so Back goes Home instead of
+ * leaving the app.
+ */
+export const unstable_settings = { initialRouteName: '(tabs)' };
+
 const now = () => new Date();
 const deviceLanguages = () => getLocales().map((l) => l.languageCode ?? '');
 
@@ -54,7 +60,7 @@ function createServices(db: Awaited<ReturnType<typeof openAppDatabase>>): AppSer
 function Shell() {
   const { colors, isDark } = useTheme();
   const { ready, loadError } = useApp();
-  const { t } = useTranslation(['products']);
+  const { t } = useTranslation(['products', 'common']);
   useNotificationNavigation(ready);
 
   useEffect(() => {
@@ -92,6 +98,8 @@ function Shell() {
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        {/* A normal screen above the tabs (a hidden tab would redirect away); Back returns to where you were. */}
+        <Stack.Screen name="expired" options={{ title: t('common:tabs.expired') }} />
         <Stack.Screen name="product/[id]" options={{ title: t('products:screen.product') }} />
         <Stack.Screen name="product/form" options={{ title: t('products:screen.product') }} />
       </Stack>

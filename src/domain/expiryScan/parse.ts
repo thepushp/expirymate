@@ -1,6 +1,7 @@
 import { addDays, addMonths } from '../dates';
 import { findDateTokens, firstDayOf, lastDayOf, type DateToken } from './dates';
 import type {
+  BrandCandidate,
   CodeCandidate,
   DateCandidate,
   OcrLine,
@@ -10,6 +11,7 @@ import type {
 } from './types';
 
 export type {
+  BrandCandidate,
   CodeCandidate,
   Confidence,
   DateCandidate,
@@ -113,9 +115,13 @@ function dedupe(list: DateCandidate[]): DateCandidate[] {
 }
 
 const NAME_REJECT =
-  /\b(MRP|NET|QTY|WT|INGREDIENTS?|NUTRITION|STORE|KEEP|FSSAI|PRICE|CUSTOMER|CARE|WWW|HTTPS?|MARKETED|MANUFACTURED|PACKED|BATCH|LOT)\b/;
+  /\b(MRP|NET|QTY|WT|INGREDIENTS?|NUTRITION|STORE|KEEP|FSSAI|PRICE|CUSTOMER|CARE|WWW|HTTPS?|MARKETED|MANUFACTURED|PACKED|BATCH|LOT|TRADEMARK|REGISTERED)\b/;
 
-function suggestName(lines: OcrLine[], isPlain: (upper: string) => boolean): TextCandidate | null {
+function suggestName(
+  lines: OcrLine[],
+  isPlain: (upper: string) => boolean,
+  isLogo: (text: string) => boolean,
+): TextCandidate | null {
   let best: { text: string; height: number; top: number } | null = null;
   for (const l of lines) {
     if (l.height === undefined || !Number.isFinite(l.height)) continue;
@@ -123,7 +129,7 @@ function suggestName(lines: OcrLine[], isPlain: (upper: string) => boolean): Tex
     const letters = (text.match(/\p{L}/gu) ?? []).length;
     if (text.length < 3 || text.length > 60 || letters < 3 || letters / text.length < 0.6) continue;
     const upper = text.toUpperCase();
-    if (NAME_REJECT.test(upper) || !isPlain(upper)) continue;
+    if (NAME_REJECT.test(upper) || !isPlain(upper) || isLogo(text)) continue;
     const top = l.top ?? 0;
     if (!best || l.height > best.height || (l.height === best.height && top < best.top)) {
       best = { text, height: l.height, top };
@@ -241,6 +247,83 @@ function findCodes(lines: { stripped: string; near: boolean }[]): CodeCandidate[
   return out.sort((a, b) => b.score - a.score).slice(0, 5);
 }
 
+// --- brand: trademark mark, "trademark of", or the company that markets the pack ------------------------------------
+
+/** ™ ® © ℠ (R) (TM) TM. OCR often returns © or "(R)" for ®. */
+const MARK = '(?:™|®|©|℠|\\(\\s*R\\s*\\)|\\(\\s*TM\\s*\\)|\\bTM\\b)';
+const MARK_RE = new RegExp(MARK, 'iu');
+const NOT_A_BRAND =
+  /^(EXP|EXPIRY|MFG|MFD|BATCH|LOT|MRP|NET|WT|PRODUCT|BRAND|REGISTERED|TRADEMARK|FSSAI|VEG|NON|THE|AND|OF|BY)$/i;
+const LEGAL_SUFFIX =
+  /\s+(?:PVT\.?|PRIVATE|LTD\.?|LIMITED|INC\.?|LLC|CORP\.?|CO\.?|COMPANY)(?:\s.*)?$/i;
+
+function cleanWord(w: string): string {
+  return w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}&.]+$/gu, '');
+}
+
+/** The brand attached to a ™/® mark on one line. A mark in the middle of a line names the one word before it. */
+function brandFromMark(text: string): string | null {
+  const m = MARK_RE.exec(text);
+  if (!m || m.index === undefined) return null;
+  const before = text.slice(0, m.index).trim().split(/\s+/).map(cleanWord).filter(Boolean);
+  const after = text.slice(m.index + m[0].length).replace(/[^\p{L}\p{N}]/gu, '');
+  const wanted = after.length >= 2 ? 1 : 3; // at the end of the line the whole capitalised name is the brand
+  const picked: string[] = [];
+  for (let k = before.length - 1; k >= 0 && picked.length < wanted; k--) {
+    const w = before[k];
+    const ok = picked.length === 0 ? /\p{L}{2}/u.test(w) : /^\p{Lu}/u.test(w);
+    if (!ok || NOT_A_BRAND.test(w)) break;
+    picked.unshift(w);
+  }
+  return picked.length > 0 ? picked.join(' ') : null;
+}
+
+/** Cuts a company/trademark-owner phrase at the first comma, bracket or sentence end and drops "Pvt. Ltd.". */
+function tidyCompany(raw: string): string | null {
+  let name = raw
+    .split(/[,;(]|\.\s+\p{Lu}/u)[0]
+    .trim()
+    .replace(/\.$/, '');
+  for (let i = 0; i < 3 && LEGAL_SUFFIX.test(name); i++)
+    name = name.replace(LEGAL_SUFFIX, '').trim();
+  return name.length >= 2 && name.length <= 50 && /\p{L}{2}/u.test(name) && !NOT_A_BRAND.test(name)
+    ? name
+    : null;
+}
+
+const TRADEMARK_OF = /(?:REGISTERED\s+)?TRADE\s*MARKS?\s+OF\s+(.+)/i;
+const COMPANY_BY =
+  /(?:MARKETED|MKTD|MANUFACTURED|MFD|MFG|PACKED|DISTRIBUTED|IMPORTED)(?:\s*(?:&|AND)\s*(?:MARKETED|MKTD|MANUFACTURED|MFD|PACKED))?\s*BY\s*[:\-]?\s*(.*)$/i;
+
+function findBrands(lines: string[]): BrandCandidate[] {
+  const trademark: BrandCandidate[] = [];
+  const company: BrandCandidate[] = [];
+  const add = (list: BrandCandidate[], value: string | null, source: BrandCandidate['source']) => {
+    if (value && !list.some((b) => b.value.toLowerCase() === value.toLowerCase())) {
+      list.push({ value, source });
+    }
+  };
+  // A mark that the OCR put on a line of its own belongs to the line above.
+  const joined = lines.reduce<string[]>((out, line) => {
+    const alone = line.trim().replace(MARK_RE, '').trim() === '' && MARK_RE.test(line);
+    if (alone && out.length > 0) out[out.length - 1] = `${out[out.length - 1]} ${line.trim()}`;
+    else out.push(line);
+    return out;
+  }, []);
+  joined.forEach((line, i) => {
+    add(trademark, brandFromMark(line), 'trademark');
+    const tm = TRADEMARK_OF.exec(line);
+    if (tm) add(trademark, tidyCompany(tm[1]), 'trademark');
+    const by = COMPANY_BY.exec(line);
+    if (by)
+      add(company, tidyCompany(by[1].trim() === '' ? (joined[i + 1] ?? '') : by[1]), 'company');
+  });
+  return [...trademark, ...company];
+}
+
+/** Whether a line carries a trademark mark, i.e. is a logo or brand line rather than a product name. */
+export const hasTrademarkMark = (text: string): boolean => MARK_RE.test(text);
+
 /**
  * Reads ONE frame of recognised text. Within the frame it may suggest that two unlabelled dates are
  * "manufacturing, then expiry" (always flagged for verification); nothing is calculated here.
@@ -311,6 +394,7 @@ export function parseFrame(input: OcrLine[]): ParsedPackaging {
     (u) => !expiryList.some((c) => c.date === u.date) && !mfgList.some((c) => c.date === u.date),
   );
   inferFromOrder(expiryList, mfgList, unlabeledList, weakPool);
+  const brands = findBrands(input.map((l) => (l.text ?? '').slice(0, MAX_LINE)));
 
   const isPlain = (upper: string) =>
     findLabels(upper).length === 0 && findDateTokens(upper).length === 0;
@@ -323,8 +407,10 @@ export function parseFrame(input: OcrLine[]): ParsedPackaging {
     name: suggestName(
       input.map((l) => ({ ...l, text: l.text ?? '' })),
       isPlain,
+      hasTrademarkMark,
     ),
-    brand: null,
+    brand: brands[0] ? { value: brands[0].value, confidence: 'verify' } : null,
+    brands,
     shelfLife: findShelfLife(upperLines),
     codes: findCodes(codeLines),
   };

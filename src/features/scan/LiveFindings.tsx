@@ -50,6 +50,12 @@ export function LiveFindings({ parsed }: { parsed: ParsedPackaging }) {
       value: parsed.name.value,
       steady: (parsed.name.votes ?? 1) >= 2,
     },
+    parsed.brand && {
+      id: 'brand',
+      label: t('details.review.brand'),
+      value: parsed.brand.value,
+      steady: (parsed.brand.votes ?? 1) >= 2,
+    },
     dateText(expiry) && {
       id: 'expiry',
       label: t('details.review.expiry'),

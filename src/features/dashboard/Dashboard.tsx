@@ -11,6 +11,7 @@ import { ProductCard } from '@/components/ProductCard';
 import { Screen } from '@/components/Screen';
 import { AppText } from '@/components/Text';
 import { summarize } from '@/domain/status';
+import { useDoubleBackToExit } from '@/features/app/useDoubleBackToExit';
 import { useApp } from '@/features/app/AppProvider';
 import { PermissionCard } from '@/features/notifications/PermissionCard';
 import { radius, spacing } from '@/theme';
@@ -67,6 +68,8 @@ export function Dashboard() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { t } = useTranslation('dashboard');
+  const { t: tc } = useTranslation('common');
+  useDoubleBackToExit(tc('exit.pressBackAgain'));
   const { products, today, settings, ready, services } = useApp();
   const summary = summarize(products, today, settings.warningDays, settings.lowStockThreshold);
   const hasAny = products.some((p) => p.status === 'active');

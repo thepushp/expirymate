@@ -1,5 +1,6 @@
 import { makeProduct, TODAY } from '@/test-utils/fixtures';
 import { DEFAULT_QUERY, filterInventory, type InventoryQuery } from '../inventory';
+import { summarize } from '../status';
 
 const items = [
   makeProduct({
@@ -63,7 +64,8 @@ describe('filterInventory', () => {
     expect(run({ category: 'food' })).toEqual(['milk', 'rice']);
     expect(run({ status: 'expired' })).toEqual(['aspirin']);
     expect(run({ status: 'today' })).toEqual(['soap']);
-    expect(run({ status: 'soon' })).toEqual(['milk']);
+    // "Expiring soon" includes what expires today, so it matches the number Home shows on its tile.
+    expect(run({ status: 'soon' })).toEqual(['soap', 'milk']);
     expect(run({ status: 'safe' })).toEqual(['rice']);
     expect(run({ status: 'low' })).toEqual(['rice']);
     expect(run({ category: 'food', status: 'safe', text: 'ri' })).toEqual(['rice']);
@@ -84,5 +86,53 @@ describe('filterInventory', () => {
     const result = filterInventory(big, { ...DEFAULT_QUERY, text: 'item 4' }, TODAY, 7, 1);
     expect(result.length).toBeGreaterThan(100);
     expect(Date.now() - t).toBeLessThan(500);
+  });
+});
+
+describe('Home tiles and the lists they open', () => {
+  // Tapping a tile must show exactly the products the tile counted.
+  const day = (offset: number) => {
+    const d = new Date(Date.UTC(2026, 9, 16 + offset));
+    return d.toISOString().slice(0, 10);
+  };
+  const stock = [
+    makeProduct({ id: 'old', expiryDate: day(-5), quantity: 1 }),
+    makeProduct({ id: 'yesterday', expiryDate: day(-1) }),
+    makeProduct({ id: 'today1', expiryDate: day(0) }),
+    makeProduct({ id: 'today2', expiryDate: day(0) }),
+    makeProduct({ id: 'soon1', expiryDate: day(2) }),
+    makeProduct({ id: 'soon2', expiryDate: day(7) }),
+    makeProduct({ id: 'later', expiryDate: day(8) }),
+    makeProduct({ id: 'far', expiryDate: day(90), quantity: 5, lowStockThreshold: 2 }),
+    makeProduct({ id: 'eaten', expiryDate: day(1), status: 'consumed' }),
+  ];
+  const WARNING = 7;
+  const LOW = 1;
+  const ids = (q: Partial<InventoryQuery>) =>
+    filterInventory(stock, { ...DEFAULT_QUERY, ...q }, TODAY, WARNING, LOW)
+      .map((p) => p.id)
+      .sort();
+  const summary = summarize(stock, TODAY, WARNING, LOW);
+  const idsOf = (list: { id: string }[]) => list.map((p) => p.id).sort();
+
+  it('"Expiring in 7 days" lists everything it counts, including what expires today', () => {
+    expect(ids({ status: 'soon' })).toEqual(idsOf(summary.expiringSoon));
+    expect(ids({ status: 'soon' })).toEqual(['soon1', 'soon2', 'today1', 'today2']);
+  });
+
+  it('"Expired" lists everything it counts', () => {
+    expect(ids({ status: 'expired' })).toEqual(idsOf(summary.expired));
+  });
+
+  it('"Low stock" lists everything it counts', () => {
+    expect(ids({ status: 'low' })).toEqual(idsOf(summary.lowStock));
+  });
+
+  it('"Active products" lists every active product', () => {
+    expect(ids({ status: 'all' })).toHaveLength(summary.activeCount);
+  });
+
+  it('"Expires today" stays available as the narrower choice', () => {
+    expect(ids({ status: 'today' })).toEqual(['today1', 'today2']);
   });
 });

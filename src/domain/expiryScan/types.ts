@@ -58,6 +58,13 @@ export interface CodeCandidate {
   votes?: number;
 }
 
+/** A brand or company name found on the pack. A trademark mark beats a "marketed by" line. */
+export interface BrandCandidate {
+  value: string;
+  source: 'trademark' | 'company';
+  votes?: number;
+}
+
 export interface ParsedPackaging {
   /** Every date printed next to an expiry / best-before / use-by label, in reading order. Never auto-picked. */
   expiry: DateCandidate[];
@@ -67,6 +74,8 @@ export interface ParsedPackaging {
   batch: TextCandidate[];
   name: TextCandidate | null;
   brand: TextCandidate | null;
+  /** Every brand/company reading in this text, best first. `brand` is the first of these. */
+  brands: BrandCandidate[];
   /** "Best before N months" as printed, when found. Only used to calculate an expiry from a manufacturing date. */
   shelfLife: ShelfLife | null;
   /** Unlabelled code-like words; the best one becomes the batch guess if no labelled batch exists. */
