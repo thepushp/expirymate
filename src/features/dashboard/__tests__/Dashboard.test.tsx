@@ -14,7 +14,7 @@ describe('Dashboard', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/product/form');
   });
 
-  it('greets the user and says how many items need attention, without a wall of statistics', async () => {
+  it('shows the four summary tiles and a greeting with how many items need attention', async () => {
     await renderApp(<Dashboard />, {
       products: [
         makeProduct({ name: 'Expired milk', expiryDate: '2026-10-10' }),
@@ -27,8 +27,10 @@ describe('Dashboard', () => {
     expect(screen.getByText(/^Good (morning|afternoon|evening)$/)).toBeTruthy();
     // expired (1) + expiring soon or today (2)
     expect(screen.getByText('3 items need your attention')).toBeTruthy();
-    expect(screen.getByText('1 item running low')).toBeTruthy();
-    expect(screen.queryByLabelText(/Active products/)).toBeNull();
+    expect(screen.getByLabelText('Active products: 4')).toBeTruthy();
+    expect(screen.getByLabelText('Expiring in 7 days: 2')).toBeTruthy();
+    expect(screen.getByLabelText('Expired: 1')).toBeTruthy();
+    expect(screen.getByLabelText('Low stock: 1')).toBeTruthy();
   });
 
   it('says all is well when nothing needs attention', async () => {
@@ -36,7 +38,7 @@ describe('Dashboard', () => {
       products: [makeProduct({ name: 'Far rice', expiryDate: '2027-05-01' })],
     });
     expect(screen.getByText('All good. Nothing is expiring soon.')).toBeTruthy();
-    expect(screen.queryByTestId('expired-banner')).toBeNull();
+    expect(screen.getByLabelText('Expired: 0')).toBeTruthy();
   });
 
   it('lists upcoming items by urgency with text status labels, excluding expired and consumed', async () => {
@@ -56,8 +58,7 @@ describe('Dashboard', () => {
     expect(screen.getByText('Expires today')).toBeTruthy();
     expect(screen.getByText('Expires in 2 days')).toBeTruthy();
     expect(screen.queryByText('Eaten')).toBeNull();
-    expect(screen.getByText('1 expired item to review')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('expired-banner'));
+    await fireEvent.press(screen.getByTestId('tile-expired'));
     expect(mockRouter.push).toHaveBeenCalledWith('/expired');
   });
 
@@ -74,20 +75,23 @@ describe('Dashboard', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/product/form');
   });
 
-  it('opens the full inventory from "See all" and the low-stock list from its link', async () => {
+  it('opens the matching list when a tile or "See all" is tapped', async () => {
     await renderApp(<Dashboard />, {
       products: [makeProduct({ name: 'Rice', expiryDate: '2027-05-01', quantity: 1, unit: 'kg' })],
     });
+    const opened = (status: string) =>
+      expect(mockRouter.push).toHaveBeenLastCalledWith({
+        pathname: '/inventory',
+        params: expect.objectContaining({ status }),
+      });
+    await fireEvent.press(screen.getByTestId('tile-active'));
+    opened('all');
+    await fireEvent.press(screen.getByTestId('tile-soon'));
+    opened('soon');
+    await fireEvent.press(screen.getByTestId('tile-low'));
+    opened('low');
     await fireEvent.press(screen.getByLabelText('See all products'));
-    expect(mockRouter.push).toHaveBeenCalledWith({
-      pathname: '/inventory',
-      params: expect.objectContaining({ status: 'all' }),
-    });
-    await fireEvent.press(screen.getByTestId('low-stock-link'));
-    expect(mockRouter.push).toHaveBeenCalledWith({
-      pathname: '/inventory',
-      params: expect.objectContaining({ status: 'low' }),
-    });
+    opened('all');
   });
 
   it('prompts for notification permission with an explanation, and hides the prompt once allowed', async () => {

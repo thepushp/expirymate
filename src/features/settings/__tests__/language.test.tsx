@@ -140,6 +140,7 @@ describe('every primary screen renders in Hindi without raw keys', () => {
     await renderApp(<Dashboard />, hi);
     expect(screen.getByText('शुभ प्रभात')).toBeTruthy(); // the fixed test clock is in the morning
     expect(screen.getByText('2 सामान पर आपका ध्यान चाहिए')).toBeTruthy();
+    expect(screen.getByLabelText('कुल सामान: 2')).toBeTruthy();
     expect(screen.getByText('जल्द समाप्त होने वाला')).toBeTruthy();
     expect(
       screen.getByText(

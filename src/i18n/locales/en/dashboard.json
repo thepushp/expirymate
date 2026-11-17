@@ -15,21 +15,22 @@
     "message": "Add your first product and ExpiryMate will remind you before it expires.",
     "action": "Add product"
   },
-  "expiredReview_one": "{{count}} expired item to review",
-  "expiredReview_other": "{{count}} expired items to review",
-  "expiredReviewHint": "Tap to clear them out.",
-  "expiredReviewA11y_one": "{{count}} expired product. Review it.",
-  "expiredReviewA11y_other": "{{count}} expired products. Review them.",
   "comingUp": "Coming up",
   "seeAll": "See all",
   "seeAllA11y": "See all products",
   "noUpcoming": "No upcoming expiries.",
-  "lowStock_one": "{{count}} item running low",
-  "lowStock_other": "{{count}} items running low",
   "permission": {
     "title": "Turn on reminders",
     "ask": "Get a heads-up before things expire. Reminders stay on your phone and work offline.",
     "blocked": "Notifications are blocked, so you won't get reminders. You can allow them in your phone settings.",
     "allow": "Allow notifications"
+  },
+  "tiles": {
+    "active": "Active products",
+    "soon_one": "Expiring in {{count}} day",
+    "soon_other": "Expiring in {{count}} days",
+    "expired": "Expired",
+    "low": "Low stock",
+    "a11y": "{{label}}: {{value}}"
   }
 }

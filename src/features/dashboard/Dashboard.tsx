@@ -1,6 +1,5 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -21,6 +20,48 @@ type Greeting = 'morning' | 'afternoon' | 'evening';
 const greetingFor = (hour: number): Greeting =>
   hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
 
+function Tile({
+  label,
+  value,
+  tone,
+  onPress,
+  testID,
+}: {
+  label: string;
+  value: number;
+  tone: 'danger' | 'warning' | 'ok' | 'neutral';
+  onPress: () => void;
+  testID: string;
+}) {
+  const { colors } = useTheme();
+  const { t } = useTranslation('dashboard');
+  const map = {
+    danger: [colors.danger, colors.dangerBg],
+    warning: [colors.warning, colors.warningBg],
+    ok: [colors.ok, colors.okBg],
+    neutral: [colors.text, colors.surfaceAlt],
+  }[tone];
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={t('tiles.a11y', { label, value })}
+      style={({ pressed }) => [
+        styles.tile,
+        { backgroundColor: map[1], opacity: pressed ? 0.85 : 1 },
+      ]}
+    >
+      <AppText variant="display" color={map[0]}>
+        {value}
+      </AppText>
+      <AppText variant="label" color={map[0]}>
+        {label}
+      </AppText>
+    </Pressable>
+  );
+}
+
 export function Dashboard() {
   const router = useRouter();
   const { colors } = useTheme();
@@ -34,7 +75,7 @@ export function Dashboard() {
 
   if (!ready) return null;
 
-  const openInventory = (status: 'all' | 'low') =>
+  const openInventory = (status: 'all' | 'soon' | 'low') =>
     router.push({ pathname: '/inventory', params: { status, k: String(Date.now()) } });
 
   return (
@@ -64,29 +105,36 @@ export function Dashboard() {
           />
         ) : (
           <>
-            {summary.expired.length > 0 ? (
-              <Pressable
-                testID="expired-banner"
+            <View style={styles.tiles}>
+              <Tile
+                testID="tile-active"
+                label={t('tiles.active')}
+                value={summary.activeCount}
+                tone="neutral"
+                onPress={() => openInventory('all')}
+              />
+              <Tile
+                testID="tile-soon"
+                label={t('tiles.soon', { count: settings.warningDays })}
+                value={summary.expiringSoon.length}
+                tone="warning"
+                onPress={() => openInventory('soon')}
+              />
+              <Tile
+                testID="tile-expired"
+                label={t('tiles.expired')}
+                value={summary.expired.length}
+                tone="danger"
                 onPress={() => router.push('/expired')}
-                accessibilityRole="button"
-                accessibilityLabel={t('expiredReviewA11y', { count: summary.expired.length })}
-                style={({ pressed }) => [
-                  styles.banner,
-                  { backgroundColor: colors.dangerBg, opacity: pressed ? 0.85 : 1 },
-                ]}
-              >
-                <Ionicons name="alert-circle" size={22} color={colors.danger} />
-                <View style={styles.flex}>
-                  <AppText variant="subheading" color={colors.danger}>
-                    {t('expiredReview', { count: summary.expired.length })}
-                  </AppText>
-                  <AppText variant="caption" muted>
-                    {t('expiredReviewHint')}
-                  </AppText>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.danger} />
-              </Pressable>
-            ) : null}
+              />
+              <Tile
+                testID="tile-low"
+                label={t('tiles.low')}
+                value={summary.lowStock.length}
+                tone="ok"
+                onPress={() => openInventory('low')}
+              />
+            </View>
 
             <View style={styles.sectionHead}>
               <AppText variant="heading" accessibilityRole="header">
@@ -114,21 +162,6 @@ export function Dashboard() {
                 ))}
               </View>
             )}
-
-            {summary.lowStock.length > 0 ? (
-              <Pressable
-                testID="low-stock-link"
-                onPress={() => openInventory('low')}
-                accessibilityRole="button"
-                style={styles.lowRow}
-              >
-                <Ionicons name="cube-outline" size={18} color={colors.textMuted} />
-                <AppText variant="caption" muted style={styles.flex}>
-                  {t('lowStock', { count: summary.lowStock.length })}
-                </AppText>
-                <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-              </Pressable>
-            ) : null}
           </>
         )}
       </Screen>
@@ -140,14 +173,15 @@ export function Dashboard() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   header: { gap: spacing.xs, marginTop: spacing.sm },
-  banner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    padding: spacing.lg,
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  tile: {
+    flexGrow: 1,
+    flexBasis: '45%',
     borderRadius: radius.lg,
+    padding: spacing.lg,
+    gap: spacing.xs,
+    minHeight: 92,
   },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   list: { gap: spacing.sm },
-  lowRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
 });
