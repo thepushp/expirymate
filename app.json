@@ -11,7 +11,12 @@
     "ios": {
       "bundleIdentifier": "app.expirymate.household",
       "supportsTablet": false,
-      "buildNumber": "2"
+      "buildNumber": "2",
+      "icon": {
+        "light": "./assets/images/icon.png",
+        "dark": "./assets/images/icon-dark.png",
+        "tinted": "./assets/images/icon-tinted.png"
+      }
     },
     "android": {
       "package": "app.expirymate.household",
