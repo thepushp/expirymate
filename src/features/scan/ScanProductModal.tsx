@@ -1,0 +1,453 @@
+import React, { useCallback, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Linking,
+  Modal,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import * as ImagePicker from 'expo-image-picker';
+import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Button } from '@/components/Button';
+import { Card } from '@/components/Card';
+import { Collapsible } from '@/components/Collapsible';
+import { AppText } from '@/components/Text';
+import { TextField } from '@/components/TextField';
+import { normalizeBarcode, SCANNER_FORMATS } from '@/domain/barcode';
+import { parsePackaging } from '@/domain/expiryScan/parse';
+import { useApp } from '@/features/app/AppProvider';
+import { useFormat } from '@/i18n/useFormat';
+import { OcrError, readPackaging } from '@/services/ocr';
+import { radius, spacing } from '@/theme';
+import { useTheme } from '@/theme/useTheme';
+import { BarcodeCard, type BarcodeLookup } from './BarcodeCard';
+import { ReviewStep } from './ReviewStep';
+import {
+  applyLookup,
+  buildReview,
+  toResult,
+  type Review,
+  type ScanDetails,
+  type ScanResult,
+} from './scanDetails';
+
+type Phase =
+  | { name: 'capture' }
+  | { name: 'reading' }
+  | { name: 'review'; review: Review; empty: boolean }
+  | { name: 'error'; reason: 'failed' | 'unavailable' | 'capture' };
+
+interface Props {
+  visible: boolean;
+  onClose: () => void;
+  onUse: (result: ScanResult) => void;
+}
+
+/**
+ * One scanner for everything on a package. The live preview reads a barcode by itself (and starts the product
+ * lookup in the background); one photo reads the printed dates and batch number, and finds a barcode too if none
+ * was seen yet. Everything ends on a single review screen.
+ */
+export function ScanProductModal({ visible, onClose, onUse }: Props) {
+  return (
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+      {visible ? <Body onClose={onClose} onUse={onUse} /> : null}
+    </Modal>
+  );
+}
+
+function Body({ onClose, onUse }: Omit<Props, 'visible'>) {
+  const { colors } = useTheme();
+  const { t } = useTranslation('scan');
+  const { t: tc } = useTranslation('common');
+  const f = useFormat();
+  const router = useRouter();
+  const app = useApp();
+  const insets = useSafeAreaInsets();
+  const [permission, requestPermission] = useCameraPermissions();
+  const [phase, setPhase] = useState<Phase>({ name: 'capture' });
+  const [lookup, setLookup] = useState<BarcodeLookup | null>(null);
+  const [torch, setTorch] = useState(false);
+  const [manual, setManual] = useState('');
+  const [manualError, setManualError] = useState<string | undefined>();
+  const camera = useRef<CameraView>(null);
+  const busy = useRef(false);
+  const requestId = useRef(0);
+  const lookupId = useRef(0);
+  /** True while a barcode is held, so repeated detections of the same code do nothing. */
+  const barcodeLocked = useRef(false);
+
+  const runLookup = useCallback(
+    async (code: string, forceRefresh = false) => {
+      const id = ++lookupId.current;
+      setLookup({ status: 'looking', code });
+      const result = await app.services.lookup.lookup(code, { forceRefresh });
+      if (id !== lookupId.current) return; // a newer lookup (or removing the barcode) replaced this one
+      if (result.status === 'found') {
+        setLookup({
+          status: 'found',
+          code,
+          product: result.product,
+          source: result.source,
+          stale: result.stale,
+        });
+      } else if (result.status === 'not_found') {
+        setLookup({ status: 'notFound', code });
+      } else {
+        setLookup({ status: 'error', code, reason: result.reason });
+      }
+    },
+    [app.services.lookup],
+  );
+
+  const adoptBarcode = (code: string) => {
+    barcodeLocked.current = true;
+    void runLookup(code);
+  };
+
+  const removeBarcode = () => {
+    lookupId.current++;
+    barcodeLocked.current = false;
+    setLookup(null);
+    setManualError(undefined);
+  };
+
+  const onBarcodeScanned = (event: { data: string; type: string }) => {
+    if (barcodeLocked.current) return;
+    const normalized = normalizeBarcode(event.data, event.type);
+    if (!normalized.ok) return; // not a retail product code; keep looking
+    adoptBarcode(normalized.code);
+  };
+
+  const submitManual = () => {
+    const normalized = normalizeBarcode(manual);
+    if (!normalized.ok) {
+      setManualError(t(`invalid.${normalized.reason}`));
+      return;
+    }
+    setManualError(undefined);
+    setManual('');
+    adoptBarcode(normalized.code);
+  };
+
+  const read = async (uri: string) => {
+    const id = ++requestId.current;
+    setPhase({ name: 'reading' });
+    try {
+      // Also look for a barcode in this photo, unless the live preview already found one.
+      const { lines, barcode } = await readPackaging(uri, { findBarcode: !barcodeLocked.current }); // deletes the photo
+      if (id !== requestId.current) return;
+      if (barcode && !barcodeLocked.current) {
+        const normalized = normalizeBarcode(barcode.data, barcode.type);
+        if (normalized.ok) adoptBarcode(normalized.code);
+      }
+      const review = buildReview(parsePackaging(lines));
+      const empty =
+        review.expiry.value === '' &&
+        review.expiryOptions.length === 0 &&
+        review.manufacturing.value === '' &&
+        review.manufacturingOptions.length === 0 &&
+        review.otherDates.length === 0 &&
+        review.batch.value === '' &&
+        review.name.value === '';
+      setPhase({ name: 'review', review, empty });
+    } catch (e) {
+      if (id !== requestId.current) return;
+      setPhase({ name: 'error', reason: e instanceof OcrError ? e.reason : 'failed' });
+    } finally {
+      busy.current = false;
+    }
+  };
+
+  const takePhoto = async () => {
+    if (busy.current || !camera.current) return;
+    busy.current = true;
+    let uri: string;
+    try {
+      const photo = await camera.current.takePictureAsync({ quality: 0.8 });
+      uri = photo.uri;
+    } catch {
+      busy.current = false;
+      setPhase({ name: 'error', reason: 'capture' });
+      return;
+    }
+    await read(uri);
+  };
+
+  const pickFromGallery = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 1,
+        allowsEditing: false,
+      });
+      if (result.canceled || !result.assets?.[0]) {
+        busy.current = false;
+        return;
+      }
+      // The picker hands us its own cache copy, which is deleted after reading. The original stays untouched.
+      await read(result.assets[0].uri);
+    } catch {
+      busy.current = false;
+      setPhase({ name: 'error', reason: 'failed' });
+    }
+  };
+
+  const scanAgain = () => {
+    requestId.current++;
+    busy.current = false;
+    setPhase({ name: 'capture' });
+  };
+
+  const close = () => {
+    requestId.current++;
+    lookupId.current++;
+    onClose();
+  };
+
+  /** Hands the verified result to the form, first asking if this barcode is already in the inventory. */
+  const finish = (details: ScanDetails) => {
+    const code = lookup?.code ?? null;
+    const result: ScanResult = {
+      details,
+      barcode: code,
+      product: lookup?.status === 'found' ? lookup.product : null,
+    };
+    const existing = code
+      ? app.products
+          .filter((p) => p.status === 'active' && p.barcode === code)
+          .sort((a, b) => a.expiryDate.localeCompare(b.expiryDate))
+      : [];
+    if (existing.length === 0) {
+      onUse(result);
+      return;
+    }
+    Alert.alert(
+      t('duplicate.title'),
+      t('duplicate.message', {
+        count: existing.length,
+        dates: existing.map((p) => f.date(p.expiryDate)).join(', '),
+      }),
+      [
+        { text: t('duplicate.cancel'), style: 'cancel' },
+        {
+          text: t('duplicate.openExisting'),
+          onPress: () => {
+            close();
+            router.push({ pathname: '/product/[id]', params: { id: existing[0].id } });
+          },
+        },
+        { text: t('duplicate.addBatch'), onPress: () => onUse(result) },
+      ],
+    );
+  };
+
+  const useBarcodeOnly = () => {
+    const empty = buildReview(parsePackaging([]));
+    finish(toResult(lookup?.status === 'found' ? applyLookup(empty, lookup.product) : empty));
+  };
+
+  const granted = permission?.granted === true;
+  const canAsk = permission?.canAskAgain !== false;
+  const lookupProps = {
+    onRetry: () => lookup && void runLookup(lookup.code, true),
+    onRefresh: () => lookup && void runLookup(lookup.code, true),
+    onRemove: removeBarcode,
+  };
+
+  return (
+    <View style={[styles.root, { backgroundColor: colors.background, paddingTop: insets.top }]}>
+      <View style={styles.header}>
+        <AppText variant="heading" accessibilityRole="header" style={styles.flex}>
+          {phase.name === 'review' ? t('details.review.title') : t('details.title')}
+        </AppText>
+        <Button title={t('close')} variant="ghost" onPress={close} testID="scan-details-close" />
+      </View>
+
+      {phase.name === 'capture' ? (
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          {granted ? (
+            <View style={[styles.cameraWrap, { backgroundColor: colors.camera }]}>
+              <CameraView
+                ref={camera}
+                style={StyleSheet.absoluteFill}
+                facing="back"
+                enableTorch={torch}
+                barcodeScannerSettings={{ barcodeTypes: SCANNER_FORMATS }}
+                onBarcodeScanned={onBarcodeScanned}
+              />
+              <View
+                style={[styles.frame, { borderColor: colors.primary }]}
+                accessibilityLabel={t('details.frame')}
+                pointerEvents="none"
+              />
+            </View>
+          ) : permission ? (
+            <Card style={styles.gap}>
+              <AppText variant="subheading">{t('details.camera.title')}</AppText>
+              <AppText muted>
+                {canAsk ? t('details.camera.explain') : t('details.camera.blocked')}
+              </AppText>
+              {canAsk ? (
+                <Button
+                  title={t('details.camera.allow')}
+                  onPress={() => void requestPermission()}
+                />
+              ) : (
+                <Button
+                  title={tc('actions.openSettings')}
+                  variant="secondary"
+                  onPress={() => void Linking.openSettings()}
+                />
+              )}
+            </Card>
+          ) : null}
+
+          {lookup ? <BarcodeCard lookup={lookup} showExpiryNote {...lookupProps} /> : null}
+          {granted ? <AppText muted>{t('details.instructions')}</AppText> : null}
+
+          {granted ? (
+            <Button
+              testID="scan-details-capture"
+              title={t('details.take')}
+              icon="camera-outline"
+              onPress={() => void takePhoto()}
+            />
+          ) : null}
+          {lookup && lookup.status !== 'looking' ? (
+            <Button
+              testID="scan-use-barcode"
+              title={t('details.barcodeOnly')}
+              variant="secondary"
+              onPress={useBarcodeOnly}
+            />
+          ) : null}
+          <View style={styles.row}>
+            <Button
+              testID="scan-details-gallery"
+              title={t('details.gallery')}
+              icon="images-outline"
+              variant="secondary"
+              style={styles.flex}
+              onPress={() => void pickFromGallery()}
+            />
+            {granted ? (
+              <Button
+                testID="scan-details-torch"
+                title={torch ? t('details.lightOff') : t('details.lightOn')}
+                icon={torch ? 'flashlight' : 'flashlight-outline'}
+                variant="secondary"
+                style={styles.flex}
+                onPress={() => setTorch((v) => !v)}
+              />
+            ) : null}
+          </View>
+
+          {!lookup ? (
+            <Collapsible title={t('details.manualToggle')} testID="manual-barcode-toggle">
+              <TextField
+                label={t('manual.label')}
+                value={manual}
+                onChangeText={(v) => {
+                  setManual(v);
+                  setManualError(undefined);
+                }}
+                placeholder={t('manual.placeholder')}
+                keyboardType="number-pad"
+                error={manualError}
+                maxLength={20}
+                onSubmitEditing={submitManual}
+                returnKeyType="search"
+              />
+              <Button title={t('manual.lookup')} variant="secondary" onPress={submitManual} />
+            </Collapsible>
+          ) : null}
+
+          <AppText variant="caption" muted>
+            {t('details.privacy')}
+          </AppText>
+          <AppText variant="caption" muted>
+            {t('attribution')}
+          </AppText>
+        </ScrollView>
+      ) : null}
+
+      {phase.name === 'reading' ? (
+        <View style={styles.content}>
+          <Card
+            style={styles.center}
+            accessibilityLiveRegion="polite"
+            testID="scan-details-reading"
+          >
+            <ActivityIndicator color={colors.primary} />
+            <AppText muted>{t('details.reading')}</AppText>
+          </Card>
+        </View>
+      ) : null}
+
+      {phase.name === 'error' ? (
+        <View style={styles.content}>
+          <Card style={styles.gap} testID="scan-details-error">
+            <AppText variant="subheading" accessibilityRole="header">
+              {t('details.error.title')}
+            </AppText>
+            <AppText>{t(`details.error.${phase.reason}`)}</AppText>
+            {phase.reason !== 'unavailable' ? (
+              <Button
+                testID="scan-details-retry"
+                title={t('details.error.retry')}
+                onPress={scanAgain}
+              />
+            ) : null}
+            <Button
+              testID="scan-details-manual"
+              title={t('details.error.manual')}
+              variant="secondary"
+              onPress={close}
+            />
+          </Card>
+        </View>
+      ) : null}
+
+      {phase.name === 'review' ? (
+        <ReviewStep
+          initial={phase.review}
+          empty={phase.empty}
+          bottomInset={insets.bottom}
+          lookup={lookup}
+          onUse={finish}
+          onAgain={scanAgain}
+          {...lookupProps}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  flex: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg },
+  content: { padding: spacing.lg, gap: spacing.md },
+  gap: { gap: spacing.sm },
+  row: { flexDirection: 'row', gap: spacing.sm },
+  center: { alignItems: 'center', gap: spacing.md },
+  cameraWrap: { height: 300, borderRadius: radius.lg, overflow: 'hidden' },
+  frame: {
+    position: 'absolute',
+    left: '8%',
+    right: '8%',
+    top: '28%',
+    bottom: '28%',
+    borderWidth: 3,
+    borderRadius: radius.md,
+  },
+});

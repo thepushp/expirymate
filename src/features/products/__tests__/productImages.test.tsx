@@ -52,12 +52,12 @@ const expired = makeProduct({
 });
 
 async function scanAndUse(code = CODE) {
-  await fireEvent.press(screen.getByTestId('scan-barcode'));
+  await fireEvent.press(screen.getByTestId('scan-product'));
   await act(async () => {
     cameraControl.scan(code, 'ean13');
   });
-  await waitFor(() => expect(screen.getByTestId('scan-use')).toBeTruthy());
-  await fireEvent.press(screen.getByTestId('scan-use'));
+  await waitFor(() => expect(screen.getByTestId('scan-use-barcode')).toBeTruthy());
+  await fireEvent.press(screen.getByTestId('scan-use-barcode'));
 }
 async function pickExpiry(date: Date) {
   pickerControl.next = date;

@@ -29,6 +29,13 @@ Android is the primary target. The code is iOS-compatible, but iOS has **not** b
 
 - **Barcode scanning**: Add Product → Scan Barcode (EAN-13/EAN-8/UPC-A/UPC-E via `expo-camera`), Open Food Facts lookup
   with a local SQLite cache, manual-entry fallback; the barcode is never lost. Lookup never supplies an expiry date.
+- **Scan product** (one scanner for barcode and dates): Add Product → Scan product. The live camera reads a retail
+  barcode by itself (EAN-13/EAN-8/UPC-A/UPC-E) and starts the Open Food Facts lookup in the background; one photo
+  (or a gallery pick) reads the printed dates and batch number. Both end on a single review screen. Text is read **on
+  the phone** with Google ML Kit, so it works offline and nothing is uploaded. Product name, brand, expiry,
+  manufacturing date and batch show _High confidence / Needs verification / Not detected_ badges and are all editable;
+  "Use barcode only" skips the photo. Competing or ambiguous dates are never picked automatically, and the expiry is
+  never calculated from a manufacturing date (see below). Typing a barcode by hand is still available.
 - **Product pictures**: the picture URL from the lookup is stored with the product and shown as a thumbnail in the Home,
   Inventory and Expired lists and larger on the detail screen (see below).
 - **Languages**: English and Hindi (Settings → Language), device language detected with English fallback.
@@ -106,6 +113,29 @@ Indexes: `expiry_date`, `status`, `(status, expiry_date)`, `name`. CHECK constra
 non-negative quantity and valid status. **Calendar dates are `YYYY-MM-DD` strings** (no timezone); timestamps are ISO-8601
 UTC. Categories are text keys validated in code, so adding one needs no migration. An older app opening a newer
 database refuses to run rather than corrupting it.
+
+### Scan product
+
+`src/domain/expiryScan/` interprets recognised text (pure TypeScript, unit-tested; it never calls the camera or OCR).
+`src/services/ocr/` wraps `@react-native-ml-kit/text-recognition` and deletes the temporary photo after every read,
+including on failure. `src/features/scan/ScanProductModal.tsx` is the single scanner (live barcode + lookup, photo,
+manual entry, duplicate-barcode prompt), `ReviewStep.tsx` is the review screen and `BarcodeCard.tsx` shows the lookup
+state. `ProductForm.applyScanResult` merges the result: empty fields are filled, and a different value the user already
+typed is only replaced after they confirm. Name and brand from the barcode database win over a guess from packaging
+text, but never over something the user typed.
+
+- Reading a barcode out of the _date photo_ is a bonus only: `expo-camera` reads just QR codes from still images on iOS,
+  and on Android the barcode must fill most of the picture. The live preview is the dependable path; otherwise type
+  the barcode.
+- Dates: `DD/MM/YYYY`, `DD-MM-YYYY`, `DD.MM.YYYY`, `YYYY-MM-DD`, `MM/YYYY`, `MM/YY`, `22 NOV 2026`, `NOV 2026`, with
+  EXP / EXPIRY / BB / BEST BEFORE / USE BY and MFG / MFD / MANUFACTURED / PKD labels; batch via LOT / BATCH / B.NO.
+  `|` and `\` are accepted for a slash because OCR engines return them (seen on a real run), but such dates are flagged.
+- `05/06/2027` is read day-first and flagged; both readings are offered. Month/year dates run to the last day of the
+  month for an expiry and start on the first day for a manufacturing date.
+- Migration 4 adds nullable `manufacturing_date` and `batch_number`; backup files are version 2 and version 1 files
+  still import.
+- **Needs a development/release build.** The OCR library is native code, so Expo Go cannot run this feature. Build with
+  `npx expo run:android` / `npx expo run:ios` (or an EAS build). `app.json` also gains the `expo-image-picker` plugin.
 
 ### Product pictures
 

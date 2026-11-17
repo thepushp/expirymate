@@ -14,6 +14,7 @@ import { mockParams, resetRouter } from './router';
 import { BarcodeCacheRepository } from '@/database/repositories/barcodeCacheRepository';
 import { createProductLookupService } from '@/services/lookup/productLookupService';
 import { cameraControl } from './camera';
+import { ocrControl } from './ocr';
 import { createFakeProvider, type FakeProvider } from './fakeProvider';
 import { createMigratedTestDb } from './testDb';
 
@@ -40,6 +41,7 @@ interface Options {
 export async function renderApp(ui: ReactElement, opts: Options = {}) {
   resetRouter();
   cameraControl.reset();
+  ocrControl.reset();
   Object.assign(mockParams, opts.params);
   const db = opts.db ?? (await createMigratedTestDb());
   const productRepo = new ProductRepository(db);

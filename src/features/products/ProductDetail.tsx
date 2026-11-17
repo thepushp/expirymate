@@ -206,6 +206,12 @@ export function ProductDetail() {
           {product.purchaseDate ? (
             <Row label={t('detail.purchased')} value={f.date(product.purchaseDate)} />
           ) : null}
+          {product.manufacturingDate ? (
+            <Row label={t('detail.manufactured')} value={f.date(product.manufacturingDate)} />
+          ) : null}
+          {product.batchNumber ? (
+            <Row label={t('detail.batch')} value={product.batchNumber} />
+          ) : null}
           {product.storageLocation ? (
             <Row
               label={t('detail.storedIn')}

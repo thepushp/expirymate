@@ -1,5 +1,6 @@
 {
   "ios": {
-    "NSCameraUsageDescription": "ExpiryMate uses the camera only to read product barcodes. Nothing is recorded or saved."
+    "NSCameraUsageDescription": "ExpiryMate uses the camera to read barcodes and the printed expiry date on packages. Photos are read on this phone, never uploaded, and deleted straight away.",
+    "NSPhotoLibraryUsageDescription": "ExpiryMate reads the photo you choose, on this phone only, to find the expiry date. It is never uploaded or saved."
   }
 }

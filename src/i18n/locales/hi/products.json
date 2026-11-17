@@ -42,7 +42,6 @@
     "dateNotSet": "चुनी नहीं गई",
     "barcode": "बारकोड",
     "barcodeValue": "बारकोड: {{code}}",
-    "scan": "बारकोड स्कैन करें",
     "removeBarcode": "बारकोड हटाएँ",
     "scanFilled": "स्कैन से भरा गया: {{fields}}। कृपया जाँच लें और समाप्ति तिथि भरें।",
     "scanFilledNothing": "बारकोड सेव हो गया। सामान की जानकारी और समाप्ति तिथि खुद भरें।",
@@ -56,12 +55,26 @@
     "shortcutA11y": "{{label}} में समाप्त, {{date}}",
     "moreDetails": "और जानकारी",
     "toastSaved": "\"{{name}}\" सहेजा गया",
-    "toastUpdated": "\"{{name}}\" अपडेट किया गया"
+    "toastUpdated": "\"{{name}}\" अपडेट किया गया",
+    "manufacturing": "निर्माण तिथि",
+    "batch": "बैच / लॉट नंबर",
+    "scanDetailsFilled": "स्कैन से भरा गया: {{fields}}। सेव करने से पहले पैकेट से मिलाकर जाँच लें।",
+    "scanDetailsNothing": "स्कैन से कुछ नया नहीं जोड़ा गया।",
+    "overwrite": {
+      "title": "जो आपने भरा है उसे बदलें?",
+      "message": "स्कैन में इनके लिए अलग जानकारी मिली: {{fields}}।",
+      "keep": "मेरा रखें",
+      "replace": "स्कैन वाला इस्तेमाल करें"
+    },
+    "scanProduct": "उत्पाद स्कैन करें"
   },
   "fields": {
     "name": "नाम",
     "brand": "ब्रांड",
-    "category": "श्रेणी"
+    "category": "श्रेणी",
+    "expiry": "समाप्ति तिथि",
+    "manufacturing": "निर्माण तिथि",
+    "batch": "बैच नंबर"
   },
   "permissionPrompt": {
     "title": "समाप्ति की सूचनाएँ चाहिए?",
@@ -102,7 +115,9 @@
     "more": "और जानकारी",
     "toastConsumed": "उपयोग किया हुआ चिह्नित किया",
     "toastDiscarded": "फेंका हुआ चिह्नित किया",
-    "toastRestored": "वापस सूची में रखा"
+    "toastRestored": "वापस सूची में रखा",
+    "manufactured": "निर्माण",
+    "batch": "बैच नंबर"
   },
   "quantity": {
     "title": "मात्रा बदलें",

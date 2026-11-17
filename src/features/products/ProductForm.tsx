@@ -20,7 +20,8 @@ import { addDays, addMonths } from '@/domain/dates';
 import { CATEGORIES, STORAGE_LOCATIONS, UNITS, type Product, type Settings } from '@/domain/types';
 import { validateDraft, type FieldErrors, type ProductDraft } from '@/domain/validation';
 import { useApp } from '@/features/app/AppProvider';
-import { ScannerModal, type ScanOutcome } from '@/features/scan/ScannerModal';
+import { ScanProductModal } from '@/features/scan/ScanProductModal';
+import type { ScanResult } from '@/features/scan/scanDetails';
 import {
   canonicalStorage,
   canonicalUnit,
@@ -49,6 +50,8 @@ function hasOptionalData(d: ProductDraft, editing: boolean): boolean {
     d.unit ||
     d.lowStockThreshold ||
     d.storageLocation ||
+    d.manufacturingDate ||
+    d.batchNumber ||
     d.notes ||
     (editing && d.purchaseDate)
   );
@@ -146,32 +149,75 @@ export function ProductForm() {
 
   const err = (key: keyof FieldErrors) => (errors[key] ? f.msg(errors[key]) : undefined);
 
-  /** Fills only fields the user has not already filled in; never overwrites typed values. */
-  const applyScan = ({ barcode, product }: ScanOutcome) => {
-    const fillName = !!product?.name && draft.name.trim() === '';
-    const fillBrand = !!product?.brand && draft.brand.trim() === '';
-    const fillCategory = !!product && draft.category === '';
-    setDraft((d) => ({
-      ...d,
-      barcode,
-      // The picture belongs to the scanned item; keep the current one only if the barcode is unchanged.
-      imageUrl: product?.imageUrl ?? (barcode === d.barcode ? d.imageUrl : ''),
-      name: fillName ? (product?.name ?? d.name) : d.name,
-      brand: fillBrand ? (product?.brand ?? d.brand) : d.brand,
-      category: fillCategory && product ? product.category : d.category,
-    }));
-    setErrors((e) => ({ ...e, name: undefined, category: undefined, barcode: undefined }));
-    setSavedMessage(null);
+  /**
+   * Merges a finished scan into the form. The barcode, picture and category are set directly; empty fields are
+   * filled; a field the user already filled in with something different is only replaced after they say so.
+   */
+  const applyScanResult = ({ details, barcode, product }: ScanResult) => {
     setScanOpen(false);
-    const filled = [
-      fillName && t('fields.name'),
-      fillBrand && t('fields.brand'),
-      fillCategory && t('fields.category'),
-    ].filter(Boolean);
-    setScanMessage(
-      filled.length > 0
-        ? t('form.scanFilled', { fields: filled.join(', ') })
-        : t('form.scanFilledNothing'),
+    const fields = [
+      { key: 'name', label: t('fields.name') },
+      { key: 'brand', label: t('fields.brand') },
+      { key: 'expiryDate', label: t('fields.expiry') },
+      { key: 'manufacturingDate', label: t('fields.manufacturing') },
+      { key: 'batchNumber', label: t('fields.batch') },
+    ] as const;
+    const incoming = fields.filter((x) => details[x.key] !== '');
+    const fill = incoming.filter((x) => draft[x.key].trim() === '');
+    const conflicts = incoming.filter(
+      (x) => draft[x.key].trim() !== '' && draft[x.key].trim() !== details[x.key],
+    );
+    const fillCategory = !!product && draft.category === '';
+
+    const merge = (replace: typeof conflicts) => {
+      const apply = [...fill, ...replace];
+      setDraft((d) => {
+        const next = { ...d };
+        for (const x of apply) next[x.key] = details[x.key];
+        if (barcode) {
+          next.barcode = barcode;
+          // The picture belongs to the scanned item; keep the current one only if the barcode is unchanged.
+          next.imageUrl = product?.imageUrl ?? (barcode === d.barcode ? d.imageUrl : '');
+        }
+        if (fillCategory && product) next.category = product.category;
+        return next;
+      });
+      setErrors((e) => {
+        const next = { ...e };
+        for (const x of apply) delete next[x.key];
+        if (barcode) delete next.barcode;
+        if (fillCategory) delete next.category;
+        return next;
+      });
+      setSavedMessage(null);
+      const order = ['name', 'brand', 'category', 'expiryDate', 'manufacturingDate', 'batchNumber'];
+      const label = (k: string) =>
+        k === 'category' ? t('fields.category') : fields.find((x) => x.key === k)?.label;
+      const filled = order
+        .filter((k) => (k === 'category' ? fillCategory : apply.some((x) => x.key === k)))
+        .map(label);
+      const gotDates = apply.some((x) => x.key === 'expiryDate');
+      setScanMessage(
+        filled.length === 0
+          ? t(barcode ? 'form.scanFilledNothing' : 'form.scanDetailsNothing')
+          : t(gotDates ? 'form.scanDetailsFilled' : 'form.scanFilled', {
+              fields: filled.join(', '),
+            }),
+      );
+    };
+
+    if (conflicts.length === 0) {
+      merge([]);
+      return;
+    }
+    Alert.alert(
+      t('form.overwrite.title'),
+      t('form.overwrite.message', { fields: conflicts.map((x) => x.label).join(', ') }),
+      [
+        { text: t('form.overwrite.keep'), style: 'cancel', onPress: () => merge([]) },
+        { text: t('form.overwrite.replace'), onPress: () => merge(conflicts) },
+      ],
+      { cancelable: false },
     );
   };
 
@@ -218,6 +264,8 @@ export function ProductForm() {
             ...d,
             expiryDate: '',
             purchaseDate: app.today,
+            manufacturingDate: '',
+            batchNumber: '',
             quantity: '',
             notes: '',
           }));
@@ -244,11 +292,18 @@ export function ProductForm() {
     errors.unit ||
     errors.lowStockThreshold ||
     errors.purchaseDate ||
+    errors.manufacturingDate ||
+    errors.batchNumber ||
     errors.storageLocation ||
     errors.notes ||
     errors.reminderOffsets
   );
-  const scanFilledBrand = draft.brand.trim() !== '' && !startedWithOptional && scanMessage !== null;
+  const scanFilledOptional =
+    (draft.brand.trim() !== '' ||
+      draft.manufacturingDate !== '' ||
+      draft.batchNumber.trim() !== '') &&
+    !startedWithOptional &&
+    scanMessage !== null;
 
   return (
     <View style={styles.flex}>
@@ -277,6 +332,13 @@ export function ProductForm() {
 
         {!editing ? (
           <View style={styles.group}>
+            <Button
+              testID="scan-product"
+              title={t('form.scanProduct')}
+              icon="scan-outline"
+              variant="secondary"
+              onPress={() => setScanOpen(true)}
+            />
             {draft.barcode ? (
               <Card style={styles.barcodeRow} testID="barcode-row">
                 <Ionicons name="barcode-outline" size={22} color={colors.textMuted} />
@@ -292,15 +354,7 @@ export function ProductForm() {
                   }}
                 />
               </Card>
-            ) : (
-              <Button
-                testID="scan-barcode"
-                title={t('form.scan')}
-                icon="barcode-outline"
-                variant="secondary"
-                onPress={() => setScanOpen(true)}
-              />
-            )}
+            ) : null}
             {scanMessage ? (
               <AppText
                 variant="caption"
@@ -386,7 +440,7 @@ export function ProductForm() {
           title={t('form.moreDetails')}
           testID="more-details"
           defaultOpen={startedWithOptional}
-          forceOpen={hiddenError || scanFilledBrand}
+          forceOpen={hiddenError || scanFilledOptional}
         >
           <TextField
             label={t('form.brand')}
@@ -440,6 +494,25 @@ export function ProductForm() {
               hint={t('form.lowStockHint', { value: f.number(app.settings.lowStockThreshold) })}
             />
           ) : null}
+
+          <DateField
+            testID="manufacturing-date-field"
+            label={t('form.manufacturing')}
+            value={draft.manufacturingDate}
+            onChange={(v) => set('manufacturingDate', v)}
+            error={err('manufacturingDate')}
+            clearable
+          />
+
+          <TextField
+            label={t('form.batch')}
+            value={draft.batchNumber}
+            onChangeText={(v) => set('batchNumber', v)}
+            error={err('batchNumber')}
+            maxLength={50}
+            autoCapitalize="characters"
+            testID="batch-number-field"
+          />
 
           <DateField
             testID="purchase-date-field"
@@ -505,7 +578,11 @@ export function ProductForm() {
           </Card>
         </Collapsible>
 
-        <ScannerModal visible={scanOpen} onClose={() => setScanOpen(false)} onUse={applyScan} />
+        <ScanProductModal
+          visible={scanOpen}
+          onClose={() => setScanOpen(false)}
+          onUse={applyScanResult}
+        />
       </Screen>
 
       <View

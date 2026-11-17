@@ -6,6 +6,9 @@ jest.mock(
   () => require('react-native-safe-area-context/jest/mock').default,
 );
 jest.mock('expo-camera', () => require('./camera').expoCameraMock);
+jest.mock('@react-native-ml-kit/text-recognition', () => require('./ocr').mlKitMock);
+jest.mock('expo-image-picker', () => require('./ocr').imagePickerMock);
+jest.mock('@/services/ocr/tempImage', () => require('./ocr').tempImageMock);
 jest.mock('@react-native-community/datetimepicker', () => require('./router').datePickerMock);
 jest.mock('@expo/vector-icons', () => {
   const { Text } = require('react-native');

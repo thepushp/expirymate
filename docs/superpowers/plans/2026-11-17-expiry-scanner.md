@@ -37,10 +37,12 @@
 ### Task 1: Data model, migration v4, repository, validation, backup
 
 **Files:**
+
 - Modify: `src/domain/types.ts`, `src/domain/validation.ts`, `src/domain/importExport.ts`, `src/database/migrations/index.ts`, `src/database/repositories/productRepository.ts`, `src/test-utils/fixtures.ts` (if `makeProduct` builds full Product), `src/features/products/ProductForm.tsx` (draft defaults only, in this task)
 - Test: `src/database/__tests__/database.test.ts`, `src/domain/__tests__/validation.test.ts`, `src/domain/__tests__/importExport.test.ts`
 
 **Interfaces:**
+
 - Produces: `Product.manufacturingDate: DateString | null`, `Product.batchNumber: string | null`; both in `ProductInput` and `ProductDraft` (`manufacturingDate: string`, `batchNumber: string`); `MAX_BATCH_LENGTH = 50`; `BACKUP_VERSION = 2`.
 
 - [ ] **Step 1: Write failing tests**
@@ -55,20 +57,35 @@
 ### Task 2: Packaging text parser
 
 **Files:**
+
 - Create: `src/domain/expiryScan/parse.ts`, `src/domain/expiryScan/types.ts`, `src/domain/expiryScan/dates.ts`
 - Test: `src/domain/__tests__/expiryScan.test.ts`
 
 **Interfaces:**
+
 - Produces:
   ```ts
   export type Confidence = 'high' | 'verify' | 'none';
-  export interface OcrLine { text: string; top?: number; height?: number }  // top/height in image px, optional
-  export interface DateCandidate { date: DateString; confidence: Exclude<Confidence,'none'>; raw: string; monthOnly: boolean; ambiguous: boolean }
-  export interface TextCandidate { value: string; confidence: Exclude<Confidence,'none'> }
+  export interface OcrLine {
+    text: string;
+    top?: number;
+    height?: number;
+  } // top/height in image px, optional
+  export interface DateCandidate {
+    date: DateString;
+    confidence: Exclude<Confidence, 'none'>;
+    raw: string;
+    monthOnly: boolean;
+    ambiguous: boolean;
+  }
+  export interface TextCandidate {
+    value: string;
+    confidence: Exclude<Confidence, 'none'>;
+  }
   export interface ParsedPackaging {
-    expiry: DateCandidate[];        // every plausible expiry/BB/use-by date, best first
+    expiry: DateCandidate[]; // every plausible expiry/BB/use-by date, best first
     manufacturing: DateCandidate[];
-    unlabeled: DateCandidate[];     // dates with no recognisable label; never auto-assigned
+    unlabeled: DateCandidate[]; // dates with no recognisable label; never auto-assigned
     batch: TextCandidate[];
     name: TextCandidate | null;
     brand: TextCandidate | null;
@@ -98,11 +115,13 @@
 ### Task 3: OCR service, dependencies, native config
 
 **Files:**
+
 - Create: `src/services/ocr/types.ts`, `src/services/ocr/mlkitOcr.ts`, `src/test-utils/ocr.ts`
 - Modify: `package.json` (via expo install), `app.json`, `src/test-utils/setup.tsx`, `src/features/app/AppProvider.tsx` (only if services are injected there; otherwise export a module-level `ocr` singleton like `haptics`)
 - Test: `src/services/ocr/__tests__/ocr.test.ts`
 
 **Interfaces:**
+
 - Produces:
   ```ts
   export interface TextRecognizer { recognize(imageUri: string): Promise<OcrLine[]> }  // throws OcrError
@@ -119,11 +138,13 @@
 ### Task 4: Scan details modal (capture → processing → review)
 
 **Files:**
+
 - Create: `src/features/scan/ScanDetailsModal.tsx`, `src/features/scan/scanDetails.ts` (pure: `buildReview(parsed): ReviewState`, `toResult(review): ScanDetails`)
 - Modify: `src/i18n/locales/{en,hi}/scan.json` (new `details.*` keys), `src/test-utils/camera.tsx` (add `takePictureAsync` stub returning a file uri; record calls)
 - Test: `src/features/scan/__tests__/scanDetails.test.tsx`, `src/features/scan/__tests__/scanDetailsFlow.test.tsx`
 
 **Interfaces:**
+
 - Produces:
   ```ts
   export interface ScanDetails {
@@ -142,6 +163,7 @@
 ### Task 5: Form integration, new fields, display
 
 **Files:**
+
 - Modify: `src/features/products/ProductForm.tsx`, `src/features/products/ProductDetail.tsx`, `src/i18n/locales/{en,hi}/products.json`
 - Test: `src/features/products/__tests__/ProductForm.test.tsx` (extend), new `src/features/products/__tests__/scanDetailsIntegration.test.tsx`
 

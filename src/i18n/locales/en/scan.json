@@ -1,14 +1,4 @@
 {
-  "title": "Scan barcode",
-  "instructions": "Point the camera at the barcode on the package.",
-  "formats": "Reads EAN-13, EAN-8, UPC-A and UPC-E barcodes.",
-  "camera": {
-    "title": "Camera access needed",
-    "explain": "ExpiryMate uses the camera only to read barcodes. Nothing is recorded or saved.",
-    "allow": "Allow camera",
-    "blocked": "Camera access is blocked. You can allow it in your phone settings, or type the barcode below.",
-    "unavailable": "The camera is not available on this device. You can type the barcode below."
-  },
   "manual": {
     "label": "Or type the barcode",
     "placeholder": "e.g. 8901234567890",
@@ -21,20 +11,16 @@
   },
   "looking": "Looking up product…",
   "found": {
-    "title": "Product found",
     "fromCache": "Saved on this phone from an earlier lookup.",
     "stale": "This information may be out of date. It is shown because the product database could not be reached.",
     "packageSize": "Package size: {{size}}",
     "unnamed": "Name not available",
     "reminder": "The expiry date is not stored in the barcode. Check the package and enter it yourself.",
-    "use": "Use these details",
-    "refresh": "Refresh",
-    "scanAgain": "Scan again"
+    "refresh": "Refresh"
   },
   "notFound": {
     "title": "Product not found",
-    "message": "This barcode is not in the Open Food Facts database yet. The barcode is kept; enter the product details yourself.",
-    "manual": "Manual entry"
+    "message": "This barcode is not in the Open Food Facts database yet. The barcode is kept; enter the product details yourself."
   },
   "error": {
     "network": "No internet connection, so the product could not be looked up.",
@@ -56,5 +42,65 @@
   },
   "attribution": "Product data from Open Food Facts (ODbL). Product images CC BY-SA.",
   "close": "Close scanner",
-  "frame": "Barcode scanning area"
+  "details": {
+    "title": "Scan product",
+    "instructions": "Hold the barcode in view and it is read by itself. Then take a photo of the printed date (EXP, BEST BEFORE, MFG, LOT).",
+    "frame": "Place the barcode and the printed date in view",
+    "privacy": "Read on this phone. The photo is never uploaded and is deleted right away.",
+    "take": "Take photo",
+    "gallery": "Choose from gallery",
+    "lightOn": "Light on",
+    "lightOff": "Light off",
+    "camera": {
+      "title": "Camera access needed",
+      "explain": "ExpiryMate uses the camera to read the printed date on the package. The photo stays on this phone and is deleted right after.",
+      "allow": "Allow camera",
+      "blocked": "Camera access is blocked. You can allow it in your phone settings, or choose a photo from your gallery."
+    },
+    "reading": "Reading the package…",
+    "error": {
+      "title": "Couldn't read that photo",
+      "failed": "Something went wrong while reading the photo. Try again, or enter the details by hand.",
+      "unavailable": "Reading text from photos isn't available in this version of the app. You can enter the details by hand.",
+      "capture": "The camera couldn't take the photo. Try again.",
+      "retry": "Try again",
+      "manual": "Enter by hand"
+    },
+    "review": {
+      "title": "Review scanned details",
+      "intro": "Check each detail against the package. Nothing is saved until you save the product.",
+      "nothing": "Nothing could be read from that photo. You can type the details below, or scan again with more light and the date closer to the camera.",
+      "name": "Product name",
+      "brand": "Brand",
+      "expiry": "Expiry date",
+      "manufacturing": "Manufacturing date",
+      "batch": "Batch / lot number",
+      "printedAs": "Printed as: {{text}}",
+      "confirm": "Looks right",
+      "confirmA11y": "Confirm the {{field}}",
+      "chooseExpiry": "More than one reading is possible. Which is the expiry date?",
+      "chooseManufacturing": "More than one reading is possible. Which is the manufacturing date?",
+      "otherTitle": "Other dates found",
+      "otherHint": "These had no label. Tap to use one.",
+      "asExpiry": "Use as expiry",
+      "asManufacturing": "Use as manufacturing",
+      "use": "Use these details",
+      "again": "Scan again"
+    },
+    "badge": {
+      "high": "High confidence",
+      "verify": "Needs verification",
+      "none": "Not detected",
+      "manual": "Entered by you"
+    },
+    "problem": {
+      "pickExpiry": "Choose the expiry date to continue.",
+      "pickManufacturing": "Choose the manufacturing date to continue.",
+      "confirm": "Check the dates marked “Needs verification” against the package, then tap “Looks right”.",
+      "manufacturingAfterExpiry": "The manufacturing date is after the expiry date. Check both dates."
+    },
+    "barcodeOnly": "Use barcode only",
+    "removeBarcode": "Remove",
+    "manualToggle": "Type the barcode instead"
+  }
 }

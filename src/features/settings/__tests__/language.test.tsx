@@ -102,7 +102,7 @@ describe('switching language in Settings', () => {
     await fireEvent.changeText(screen.getByLabelText('Quantity'), '3');
     await fireEvent.press(screen.getByText('packets'));
     await fireEvent.press(screen.getByTestId('to-hindi'));
-    await waitFor(() => expect(screen.getByText('बारकोड स्कैन करें')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('उत्पाद स्कैन करें')).toBeTruthy());
     expect(screen.getByLabelText('सामान का नाम, ज़रूरी').props.value).toBe('My milk');
     expect(screen.getByLabelText('मात्रा').props.value).toBe('3');
     expect(screen.getByLabelText('इकाई').props.value).toBe('पैकेट'); // shown in Hindi, stored as "packets"
@@ -180,7 +180,7 @@ describe('every primary screen renders in Hindi without raw keys', () => {
     expect(screen.getByText('सामान का नाम लिखें।')).toBeTruthy();
     expect(screen.getByText('श्रेणी चुनें।')).toBeTruthy();
     expect(screen.getByText(/समाप्ति तिथि चुनें/)).toBeTruthy();
-    expect(screen.getByTestId('scan-barcode')).toBeTruthy();
+    expect(screen.getByTestId('scan-product')).toBeTruthy();
     expect(allText()).not.toMatch(KEY_LIKE);
     await screen.unmount();
 

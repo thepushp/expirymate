@@ -71,3 +71,43 @@ app showed as "blocked" with no way to allow. Now mapped to "not requested yet" 
 - NOT verified on a device: a picture failing over a real network, the no-picture placeholder visually, dark theme,
   a physical phone. Pictures load from the Open Food Facts image CDN, which was not exercised under slow/offline
   conditions on the emulator.
+
+## Expiry scanner (2026-11-17)
+
+- Automated: `npm run check` (eslint + prettier + tsc + jest): **413 tests / 28 suites passed**. New coverage: parser
+  (formats, labels, multiple dates, ambiguity, impossible dates, OCR digit/separator confusions, hostile input, and the
+  exact lines ML Kit returned on the emulator), review logic (choices, confirmation gate, manual edits), OCR service
+  (success, failure, missing native module, temp-photo deletion), the capture/review flow, form integration (fill,
+  overwrite confirmation, barcode + scan together, validation, save-and-add-another), migration 4 from a v3 database,
+  repository round trips, backup v1/v2 and CSV.
+- Android (arm64 debug build, Pixel emulator, native ML Kit): `./gradlew :app:assembleDebug` succeeds with the OCR
+  library and `expo-image-picker` linked. On the emulator: Add Product shows **Scan expiry details** next to the barcode
+  scanner; the camera preview opens (virtual scene); a generated packaging photo chosen via the system photo picker was
+  read on-device, giving name, expiry 22 Nov 2026 (high confidence), batch AB12345 and manufacturing 22 Aug 2026.
+  ML Kit returned `22|08|2026` for the manufacturing date, which first dropped it silently; the parser now accepts
+  `|`/`\` as a slash and flags such dates for verification (regression test added). Using the details filled the form
+  and kept the category for the user to choose. Nothing was saved to the emulator's data.
+- NOT verified: real phone cameras (autofocus, glare, curved packs, low light), iOS (no iOS build was made; the library
+  needs iOS 15.5+ and `pod install`), Hindi UI on a device, dark theme, a full save from the scanned form on a device,
+  the app's size increase, and OCR accuracy across real packaging. `expo-doctor` now reports
+  `@react-native-ml-kit/text-recognition` as "untested on New Architecture" (it linked and ran on the emulator).
+
+## One scanner for barcode and dates (2026-11-17)
+
+- The separate "Scan barcode" and "Scan expiry details" buttons are replaced by **Scan product**. `ScannerModal` and
+  `ScanDetailsModal` are merged into `ScanProductModal`. All old barcode behaviours were kept and re-tested: lookup
+  found / not found / network and timeout errors with retry, cache and explicit refresh, manual barcode validation,
+  ignoring non-retail codes and repeat detections, UPC-E expansion, duplicate-barcode prompt (open existing / add batch),
+  consumed items not counting as stock, removing a barcode.
+- Automated: `npm run check`: **430 tests / 28 suites passed**, no lint or type errors. New tests cover barcode + photo in
+  one pass, barcode found in the photo, no photo search once a barcode was read live, a lookup finishing while the
+  review is open (Use is held, name and brand fill in, typed values survive), unknown product keeping barcode and dates,
+  removing the barcode in the review, "Scan again" keeping the barcode, and the duplicate prompt at the end.
+- Android emulator (debug build, native ML Kit, real Open Food Facts lookup): the form shows a single **Scan product**
+  button; typing 3017620422003 showed Nutella / Ferrero / 400 g with the product picture while the camera stayed live;
+  a gallery photo of the packaging then gave the dates and batch; the review showed brand "Ferrero" from the barcode,
+  the manufacturing date flagged for confirmation (OCR returned `22|08|2026`), and **Use these details** filled name,
+  brand, category (Groceries), expiry, manufacturing date and batch, with the barcode row. Nothing was saved.
+- NOT verified: a real barcode in front of a real camera (the emulator's virtual scene has none; live detection is
+  covered only by the unit tests), barcode-from-photo (limited by `expo-camera`, see README), iOS, real phones, Hindi on a
+  device.

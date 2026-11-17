@@ -5,9 +5,11 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { makeProduct } from '@/test-utils/fixtures';
 import { cameraControl } from '@/test-utils/camera';
 import { createFakeProvider } from '@/test-utils/fakeProvider';
+import { ocrControl } from '@/test-utils/ocr';
 import { mockRouter, pickerControl } from '@/test-utils/router';
 import { renderApp } from '@/test-utils/renderApp';
 import { ProductForm } from '@/features/products/ProductForm';
+import type { OcrLine } from '@/domain/expiryScan/types';
 import type { ProductMetadata, ProviderResult } from '@/services/lookup/types';
 
 afterEach(() => jest.restoreAllMocks());
@@ -26,7 +28,11 @@ const nutella: ProductMetadata = {
 const found: ProviderResult = { status: 'found', product: nutella };
 
 async function openScanner() {
-  await fireEvent.press(screen.getByTestId('scan-barcode'));
+  await fireEvent.press(screen.getByTestId('scan-product'));
+}
+/** The manual barcode field lives under a quiet "Type the barcode instead" header. */
+async function openManualEntry() {
+  await fireEvent.press(screen.getByTestId('manual-barcode-toggle'));
 }
 async function scan(code = CODE, type = 'ean13') {
   await act(async () => {
@@ -52,7 +58,7 @@ describe('scanner: camera permission', () => {
     await renderApp(<ProductForm />);
     cameraControl.permission = { granted: false, canAskAgain: true, status: 'undetermined' };
     await openScanner();
-    expect(screen.getByText(/uses the camera only to read barcodes/)).toBeTruthy();
+    expect(screen.getByText(/uses the camera to read the printed date/)).toBeTruthy();
     expect(screen.queryByTestId('camera-view')).toBeNull();
     expect(cameraControl.requestCalls).toBe(0);
     await fireEvent.press(screen.getByText('Allow camera'));
@@ -70,6 +76,7 @@ describe('scanner: camera permission', () => {
     expect(screen.getByText(/Camera access is blocked/)).toBeTruthy();
     await fireEvent.press(screen.getByText('Open phone settings'));
     expect(open).toHaveBeenCalled();
+    await openManualEntry();
     await fireEvent.changeText(screen.getByLabelText('Or type the barcode'), CODE);
     await fireEvent.press(screen.getByText('Look up'));
     await waitFor(() => expect(screen.getByTestId('scan-found')).toBeTruthy());
@@ -95,7 +102,7 @@ describe('scanner: product found', () => {
     expect(screen.getByText('Package size: 400 g')).toBeTruthy();
     expect(screen.getByText(/expiry date is not stored in the barcode/i)).toBeTruthy();
 
-    await fireEvent.press(screen.getByTestId('scan-use'));
+    await fireEvent.press(screen.getByTestId('scan-use-barcode'));
     expect(screen.queryByTestId('camera-view')).toBeNull();
     expect(screen.getByLabelText('Product name, required').props.value).toBe('Nutella');
     expect(screen.getByLabelText('Brand').props.value).toBe('Ferrero');
@@ -132,10 +139,15 @@ describe('scanner: product found', () => {
     await renderApp(<ProductForm />, { provider: createFakeProvider([found]) });
     await fireEvent.changeText(screen.getByLabelText('Product name, required'), 'My own name');
     await fireEvent.press(screen.getByLabelText('Medicines'));
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     await openScanner();
     await scan();
-    await waitFor(() => expect(screen.getByTestId('scan-use')).toBeTruthy());
-    await fireEvent.press(screen.getByTestId('scan-use'));
+    await waitFor(() => expect(screen.getByTestId('scan-use-barcode')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('scan-use-barcode'));
+    // A different typed name is never replaced silently: the user is asked, and "Keep mine" leaves it.
+    expect(alert.mock.calls[0][0]).toBe('Replace what you entered?');
+    expect(screen.getByLabelText('Product name, required').props.value).toBe('My own name');
+    await act(async () => alert.mock.calls[0][2]!.find((b) => b.text === 'Keep mine')!.onPress!());
     expect(screen.getByLabelText('Product name, required').props.value).toBe('My own name');
     expect(screen.getByLabelText('Brand').props.value).toBe('Ferrero');
     expect(screen.getByLabelText('Medicines').props.accessibilityState.selected).toBe(true);
@@ -155,7 +167,7 @@ describe('scanner: product found', () => {
     await scan();
     await scan();
     expect(provider.calls).toEqual([CODE]);
-    expect(screen.queryByTestId('camera-view')).toBeNull(); // the camera is shut off while looking up
+    expect(screen.getByTestId('camera-view')).toBeTruthy(); // the camera stays on so the date photo can follow
     await act(async () => release(found));
     await waitFor(() => expect(screen.getByTestId('scan-found')).toBeTruthy());
   });
@@ -193,7 +205,7 @@ describe('scanner: not found, failures and offline', () => {
     await scan();
     await waitFor(() => expect(screen.getByTestId('scan-not-found')).toBeTruthy());
     expect(screen.getByText('Product not found')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('scan-manual'));
+    await fireEvent.press(screen.getByTestId('scan-use-barcode'));
     expect(screen.getByText('Barcode: ' + CODE)).toBeTruthy();
     expect(screen.getByLabelText('Product name, required').props.value).toBe('');
     expect(screen.getByText(/Barcode saved\. Enter the product details/)).toBeTruthy();
@@ -220,7 +232,7 @@ describe('scanner: not found, failures and offline', () => {
     await fireEvent.press(screen.getByTestId('scan-retry'));
     await waitFor(() => expect(screen.getByTestId('scan-found')).toBeTruthy());
     expect(provider.calls).toHaveLength(2);
-    await fireEvent.press(screen.getByTestId('scan-use'));
+    await fireEvent.press(screen.getByTestId('scan-use-barcode'));
     expect(screen.getByLabelText('Product name, required').props.value).toBe('Nutella');
     expect(await productRepo.listAll()).toEqual([]);
   });
@@ -234,7 +246,7 @@ describe('scanner: not found, failures and offline', () => {
     await scan();
     await waitFor(() => expect(screen.getByTestId('scan-error')).toBeTruthy());
     expect(screen.getByText('The lookup took too long.')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('scan-manual'));
+    await fireEvent.press(screen.getByTestId('scan-use-barcode'));
     await fireEvent.changeText(screen.getByLabelText('Product name, required'), 'Biscuits');
     await fireEvent.press(screen.getByLabelText('Groceries & food'));
     await pickExpiry(new Date(2026, 10, 25, 12));
@@ -246,6 +258,7 @@ describe('scanner: not found, failures and offline', () => {
   it('validates a manually typed barcode before any network call', async () => {
     const { provider } = await renderApp(<ProductForm />);
     await openScanner();
+    await openManualEntry();
     await fireEvent.changeText(screen.getByLabelText('Or type the barcode'), '3017620422004');
     await fireEvent.press(screen.getByText('Look up'));
     expect(screen.getByText(/doesn't look valid/)).toBeTruthy();
@@ -265,7 +278,7 @@ describe('scanner: cache and existing inventory', () => {
     await scan();
     await waitFor(() => expect(screen.getByTestId('scan-found')).toBeTruthy());
     expect(screen.queryByText(/Saved on this phone/)).toBeNull();
-    await fireEvent.press(screen.getByText('Scan again'));
+    await fireEvent.press(screen.getByTestId('scan-remove'));
     await scan();
     await waitFor(() => expect(screen.getByText(/Saved on this phone/)).toBeTruthy());
     expect(provider.calls).toHaveLength(1);
@@ -288,8 +301,8 @@ describe('scanner: cache and existing inventory', () => {
     });
     await openScanner();
     await scan();
-    await waitFor(() => expect(screen.getByTestId('scan-use')).toBeTruthy());
-    await fireEvent.press(screen.getByTestId('scan-use'));
+    await waitFor(() => expect(screen.getByTestId('scan-use-barcode')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('scan-use-barcode'));
     expect(alert).toHaveBeenCalledTimes(1);
     const [title, message, buttons] = alert.mock.calls[0];
     expect(title).toBe('You already have this product');
@@ -318,8 +331,8 @@ describe('scanner: cache and existing inventory', () => {
     });
     await openScanner();
     await scan();
-    await waitFor(() => expect(screen.getByTestId('scan-use')).toBeTruthy());
-    await fireEvent.press(screen.getByTestId('scan-use'));
+    await waitFor(() => expect(screen.getByTestId('scan-use-barcode')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('scan-use-barcode'));
     await act(async () => alert.mock.calls[0][2]![1].onPress!());
     expect(mockRouter.push).toHaveBeenCalledWith({
       pathname: '/product/[id]',
@@ -335,8 +348,8 @@ describe('scanner: cache and existing inventory', () => {
     });
     await openScanner();
     await scan();
-    await waitFor(() => expect(screen.getByTestId('scan-use')).toBeTruthy());
-    await fireEvent.press(screen.getByTestId('scan-use'));
+    await waitFor(() => expect(screen.getByTestId('scan-use-barcode')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('scan-use-barcode'));
     expect(alert).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Product name, required').props.value).toBe('Nutella');
   });
@@ -344,14 +357,199 @@ describe('scanner: cache and existing inventory', () => {
   it('lets the user remove a scanned barcode and closes the scanner without changes', async () => {
     await renderApp(<ProductForm />, { provider: createFakeProvider([found]) });
     await openScanner();
-    await fireEvent.press(screen.getByTestId('scanner-close'));
+    await fireEvent.press(screen.getByTestId('scan-details-close'));
     expect(screen.queryByTestId('camera-view')).toBeNull();
     expect(screen.queryByTestId('barcode-row')).toBeNull();
     await openScanner();
     await scan();
-    await waitFor(() => expect(screen.getByTestId('scan-use')).toBeTruthy());
-    await fireEvent.press(screen.getByTestId('scan-use'));
+    await waitFor(() => expect(screen.getByTestId('scan-use-barcode')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('scan-use-barcode'));
     await fireEvent.press(screen.getByText('Remove barcode'));
     expect(screen.queryByTestId('barcode-row')).toBeNull();
+  });
+});
+
+describe('one scanner: barcode and printed dates together', () => {
+  const DATES: OcrLine[] = [
+    { text: 'Some big logo', top: 10, height: 90 },
+    { text: 'MFG: 22/08/2026', top: 300, height: 20 },
+    { text: 'EXP: 22/11/2026', top: 340, height: 20 },
+    { text: 'LOT: AB12345', top: 380, height: 20 },
+  ];
+  async function takePhoto() {
+    await fireEvent.press(screen.getByTestId('scan-details-capture'));
+    await waitFor(() => expect(screen.getByTestId('scan-details-review')).toBeTruthy());
+  }
+
+  it('reads the barcode from the live preview, the dates from one photo, and saves everything', async () => {
+    const { productRepo, provider } = await renderApp(<ProductForm />, {
+      provider: createFakeProvider([found]),
+    });
+    await openScanner();
+    await scan();
+    await waitFor(() => expect(screen.getByTestId('scan-found')).toBeTruthy());
+    expect(screen.getByTestId('camera-view')).toBeTruthy(); // still pointing at the pack
+    ocrControl.lines = DATES;
+    await takePhoto();
+
+    // One review: the product from the barcode (beating the logo text) and the dates from the photo.
+    expect(screen.getByTestId('scan-found')).toBeTruthy();
+    expect(screen.getByTestId('review-name').props.value).toBe('Nutella');
+    expect(screen.getByTestId('review-brand').props.value).toBe('Ferrero');
+    expect(screen.getByTestId('badge-name')).toHaveTextContent('High confidence');
+    expect(screen.getByText(/22 Nov 2026/)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('scan-details-use'));
+
+    expect(screen.getByLabelText('Product name, required').props.value).toBe('Nutella');
+    expect(screen.getByText('Barcode: ' + CODE)).toBeTruthy();
+    expect(screen.getByLabelText('Groceries & food').props.accessibilityState.selected).toBe(true);
+    await fireEvent.press(screen.getByTestId('save-product'));
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+    expect(provider.calls).toEqual([CODE]);
+    expect((await productRepo.listAll())[0]).toMatchObject({
+      name: 'Nutella',
+      brand: 'Ferrero',
+      barcode: CODE,
+      category: 'food',
+      expiryDate: '2026-11-22',
+      manufacturingDate: '2026-08-22',
+      batchNumber: 'AB12345',
+    });
+  });
+
+  it('finds the barcode in the date photo when the live preview did not see one', async () => {
+    const { provider } = await renderApp(<ProductForm />, {
+      provider: createFakeProvider([found]),
+    });
+    await openScanner();
+    cameraControl.photoBarcodes = [{ data: CODE, type: 'ean13' }];
+    ocrControl.lines = DATES;
+    await takePhoto();
+    expect(cameraControl.photoScans).toHaveLength(1);
+    await waitFor(() => expect(screen.getByTestId('scan-found')).toBeTruthy());
+    expect(provider.calls).toEqual([CODE]);
+    expect(screen.getByTestId('review-name').props.value).toBe('Nutella');
+  });
+
+  it('does not search the photo for a barcode once one was read live', async () => {
+    await renderApp(<ProductForm />, { provider: createFakeProvider([found]) });
+    await openScanner();
+    await scan();
+    ocrControl.lines = DATES;
+    await takePhoto();
+    expect(cameraControl.photoScans).toEqual([]);
+  });
+
+  it('works without any barcode: the photo alone gives dates, and no product card appears', async () => {
+    const { provider } = await renderApp(<ProductForm />);
+    await openScanner();
+    ocrControl.lines = DATES;
+    await takePhoto();
+    expect(screen.queryByTestId('scan-found')).toBeNull();
+    expect(screen.queryByTestId('scan-looking')).toBeNull();
+    await fireEvent.press(screen.getByTestId('scan-details-use'));
+    expect(screen.queryByTestId('barcode-row')).toBeNull();
+    expect(provider.calls).toEqual([]);
+  });
+
+  it('waits for a lookup that is still running before using the details, then fills the name', async () => {
+    let release!: (r: ProviderResult) => void;
+    const provider = createFakeProvider();
+    provider.lookup = (code) => {
+      provider.calls.push(code);
+      return new Promise<ProviderResult>((r) => (release = r));
+    };
+    await renderApp(<ProductForm />, { provider });
+    await openScanner();
+    await scan();
+    ocrControl.lines = DATES;
+    await takePhoto();
+    expect(screen.getByTestId('scan-looking')).toBeTruthy();
+    expect(screen.getByTestId('scan-details-use').props.accessibilityState?.disabled).toBe(true);
+    await act(async () => release(found));
+    await waitFor(() => expect(screen.getByTestId('review-name').props.value).toBe('Nutella'));
+    expect(screen.getByTestId('scan-details-use').props.accessibilityState?.disabled).toBe(false);
+  });
+
+  it('keeps what the user typed in the review even when the lookup arrives later', async () => {
+    let release!: (r: ProviderResult) => void;
+    const provider = createFakeProvider();
+    provider.lookup = (code) => {
+      provider.calls.push(code);
+      return new Promise<ProviderResult>((r) => (release = r));
+    };
+    await renderApp(<ProductForm />, { provider });
+    await openScanner();
+    await scan();
+    ocrControl.lines = DATES;
+    await takePhoto();
+    await fireEvent.changeText(screen.getByTestId('review-name'), 'My jar');
+    await act(async () => release(found));
+    await waitFor(() => expect(screen.getByTestId('review-brand').props.value).toBe('Ferrero'));
+    expect(screen.getByTestId('review-name').props.value).toBe('My jar');
+  });
+
+  it('keeps the barcode and the dates when the product is unknown', async () => {
+    await renderApp(<ProductForm />, { provider: createFakeProvider([{ status: 'not_found' }]) });
+    await openScanner();
+    await scan();
+    await waitFor(() => expect(screen.getByTestId('scan-not-found')).toBeTruthy());
+    ocrControl.lines = DATES.slice(1);
+    await takePhoto();
+    expect(screen.getByTestId('scan-not-found')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('scan-details-use'));
+    expect(screen.getByText('Barcode: ' + CODE)).toBeTruthy();
+    expect(screen.getByText('22 Nov 2026')).toBeTruthy();
+    expect(screen.getByLabelText('Product name, required').props.value).toBe('');
+  });
+
+  it('lets the user drop the barcode in the review, leaving a dates-only result', async () => {
+    await renderApp(<ProductForm />, { provider: createFakeProvider([found]) });
+    await openScanner();
+    await scan();
+    await waitFor(() => expect(screen.getByTestId('scan-found')).toBeTruthy());
+    ocrControl.lines = DATES;
+    await takePhoto();
+    await fireEvent.press(screen.getByTestId('scan-remove'));
+    expect(screen.queryByTestId('scan-found')).toBeNull();
+    await fireEvent.press(screen.getByTestId('scan-details-use'));
+    expect(screen.queryByTestId('barcode-row')).toBeNull();
+    expect(screen.getByText('22 Nov 2026')).toBeTruthy();
+  });
+
+  it('"Scan again" keeps the barcode, so only the date photo has to be retaken', async () => {
+    const { provider } = await renderApp(<ProductForm />, {
+      provider: createFakeProvider([found]),
+    });
+    await openScanner();
+    await scan();
+    await waitFor(() => expect(screen.getByTestId('scan-found')).toBeTruthy());
+    ocrControl.lines = DATES;
+    await takePhoto();
+    await fireEvent.press(screen.getByTestId('scan-details-again'));
+    expect(screen.getByTestId('scan-found')).toBeTruthy();
+    expect(screen.getByTestId('camera-view')).toBeTruthy();
+    expect(provider.calls).toEqual([CODE]);
+  });
+
+  it('asks about a barcode that is already in the inventory only when finishing, not on capture', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await renderApp(<ProductForm />, {
+      products: [makeProduct({ id: 'have1', barcode: CODE, expiryDate: '2026-11-10' })],
+      provider: createFakeProvider([found]),
+    });
+    await openScanner();
+    await scan();
+    await waitFor(() => expect(screen.getByTestId('scan-found')).toBeTruthy());
+    ocrControl.lines = DATES;
+    await takePhoto();
+    expect(alert).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('scan-details-use'));
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert.mock.calls[0][0]).toBe('You already have this product');
+    expect(screen.getByLabelText('Product name, required').props.value).toBe('');
+    await act(async () => alert.mock.calls[0][2]![2].onPress!());
+    expect(screen.getByLabelText('Product name, required').props.value).toBe('Nutella');
+    expect(screen.getByText('22 Nov 2026')).toBeTruthy();
   });
 });

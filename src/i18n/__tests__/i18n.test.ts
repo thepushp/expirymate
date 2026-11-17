@@ -32,9 +32,9 @@ describe('translations at runtime', () => {
     expect(i18n.t('common:tabs.home')).toBe('Home');
     await i18n.changeLanguage('hi');
     expect(i18n.t('common:tabs.home')).toBe('होम');
-    expect(i18n.t('products:form.scan')).toBe('बारकोड स्कैन करें');
+    expect(i18n.t('products:form.scanProduct')).toBe('उत्पाद स्कैन करें');
     await i18n.changeLanguage('en');
-    expect(i18n.t('products:form.scan')).toBe('Scan barcode');
+    expect(i18n.t('products:form.scanProduct')).toBe('Scan product');
   });
 
   it('interpolates and pluralises in both languages', () => {
@@ -68,10 +68,9 @@ describe('translations at runtime', () => {
     expect(hi.t('common:tabs.inventory')).toBe('सामान');
     expect(hi.t('common:tabs.settings')).toBe('सेटिंग्स');
     expect(hi.t('products:screen.add')).toBe('सामान जोड़ें');
-    expect(hi.t('scan:title')).toBe('बारकोड स्कैन करें');
+    expect(hi.t('scan:details.title')).toBe('उत्पाद स्कैन करें');
     expect(hi.t('scan:notFound.title')).toBe('सामान नहीं मिला');
     expect(hi.t('common:actions.retry')).toBe('फिर से कोशिश करें');
-    expect(hi.t('scan:notFound.manual')).toBe('खुद विवरण भरें');
     expect(hi.t('common:actions.save')).toBe('सेव करें');
     expect(hi.t('common:actions.cancel')).toBe('रद्द करें');
   });

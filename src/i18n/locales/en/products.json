@@ -42,7 +42,6 @@
     "dateNotSet": "not set",
     "barcode": "Barcode",
     "barcodeValue": "Barcode: {{code}}",
-    "scan": "Scan barcode",
     "removeBarcode": "Remove barcode",
     "scanFilled": "Filled in from the scan: {{fields}}. Please check them and add the expiry date.",
     "scanFilledNothing": "Barcode saved. Enter the product details and the expiry date.",
@@ -56,12 +55,26 @@
     "shortcutA11y": "Expires in {{label}}, {{date}}",
     "moreDetails": "More details",
     "toastSaved": "Saved \"{{name}}\"",
-    "toastUpdated": "Updated \"{{name}}\""
+    "toastUpdated": "Updated \"{{name}}\"",
+    "manufacturing": "Manufacturing date",
+    "batch": "Batch / lot number",
+    "scanDetailsFilled": "Filled in from the scan: {{fields}}. Please check them against the package before saving.",
+    "scanDetailsNothing": "Nothing new was added from the scan.",
+    "overwrite": {
+      "title": "Replace what you entered?",
+      "message": "The scan found different details for: {{fields}}.",
+      "keep": "Keep mine",
+      "replace": "Use scanned"
+    },
+    "scanProduct": "Scan product"
   },
   "fields": {
     "name": "name",
     "brand": "brand",
-    "category": "category"
+    "category": "category",
+    "expiry": "expiry date",
+    "manufacturing": "manufacturing date",
+    "batch": "batch number"
   },
   "permissionPrompt": {
     "title": "Get expiry reminders?",
@@ -102,7 +115,9 @@
     "more": "More details",
     "toastConsumed": "Marked as consumed",
     "toastDiscarded": "Marked as discarded",
-    "toastRestored": "Moved back to inventory"
+    "toastRestored": "Moved back to inventory",
+    "manufactured": "Manufactured",
+    "batch": "Batch number"
   },
   "quantity": {
     "title": "Adjust quantity",
