@@ -166,3 +166,33 @@ app showed as "blocked" with no way to allow. Now mapped to "not requested yet" 
 - Android emulator (release build, Android 17): Expired tile opens the Expired list (2 items) with a back arrow and Back
   returns to Home; the 7-day tile opens exactly 7 products on the first visit; a link cold start onto the Add form then
   Back ends on Home; Back on Home shows "Press back again to exit" and a second press leaves.
+
+## Smart Defaults from purchase history (2026-11-26)
+
+- **What**: typing 2+ letters of a product name in the Add form lists products tracked before (all statuses). Picking one
+  fills category, brand, quantity + unit, low-stock threshold, storage location and reminders; never expiry, purchase or
+  manufacturing date, batch or notes. A last row, "Use "<typed>" as a new product", dismisses the list.
+- **Learning rule** (deterministic): per product (brand + name, case/spacing/accents ignored), look at the last 5 batches;
+  the most frequent value wins, ties go to the most recent. Quantity+unit and reminder toggle+days are chosen as pairs. A
+  missing value never overrides an earlier one; one odd batch cannot override a habit.
+- **Never overwrites typed values**: a different typed value triggers the keep/replace prompt. Values a suggestion filled
+  and nobody edited count as empty, so switching from suggestion A to B never prompts about A's values.
+- **Scanning**: a scanned barcode of a known product fills empty fields only (and an empty name); an OCR/name-only scan just
+  shows suggestions. The scanner's existing "You already have this product" prompt is unchanged.
+- **Database changes: none** (no table, index, migration or backup-format change). Profiles are built in memory from the
+  products the app already loads. Deviation from the brief's "SQLite queries and indexes": token-prefix matching cannot use
+  `idx_products_name`, and the data is already in memory.
+- **Files**: `src/domain/smartDefaults.ts` (new), `src/features/products/SuggestionList.tsx` (new),
+  `src/features/products/ProductForm.tsx`, `src/i18n/locales/{en,hi}/products.json`; tests in
+  `src/domain/__tests__/smartDefaults.test.ts` and `src/features/products/__tests__/smartDefaultsForm.test.tsx`.
+- **Review fixes**: raw `fields.*` keys showed in the caption and prompt (key names did not match); the low-stock field is
+  now shown whenever it has a value, so "Save and add another" cannot leave a hidden validation error.
+- **Follow-up fixes** (from the review's minors): scanning after picking a suggestion now replaces the picked values
+  (brand, category, quantity, storage…) instead of treating them as typed; a recognised barcode no longer reopens the
+  suggestion list or shows "Barcode saved" next to "Recognised from your earlier…", and clears the errors of the fields it
+  filled; "Use as a new product" lasts only until the name is cleared; the list is announced once to screen readers (all
+  platforms) and each row has a hint; tests added for Hindi, deleted products and the "add another batch" entry.
+- Automated: `npm run check`: **603 tests / 33 suites passed** (lint, Prettier, `tsc`, Jest). One unrelated timing test
+  (`autoScanFlow`, "stops after repeated camera failures") failed once under load and passed on re-run, 3 of 3 alone.
+- NOT verified on a device or emulator, or with a real screen reader. Known limitation: suggestions match word prefixes
+  only (no typo tolerance).

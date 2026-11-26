@@ -66,7 +66,22 @@
       "keep": "Keep mine",
       "replace": "Use scanned"
     },
-    "scanProduct": "Scan product"
+    "scanProduct": "Scan product",
+    "suggest": {
+      "newProduct": "Use \"{{name}}\" as a new product",
+      "newHint": "Keeps what you typed and fills in nothing",
+      "rowHint": "Fills in the details from this earlier product",
+      "available_one": "{{count}} earlier product matches. Tap one to fill in its details.",
+      "available_other": "{{count}} earlier products match. Tap one to fill in its details.",
+      "filled": "Filled in from your earlier \"{{name}}\": {{fields}}. Add the new dates.",
+      "filledByBarcode": "Recognised from your earlier \"{{name}}\": {{fields}}.",
+      "overwrite": {
+        "title": "Replace what you entered?",
+        "message": "Your earlier \"{{name}}\" used different values for: {{fields}}.",
+        "keep": "Keep mine",
+        "replace": "Use earlier"
+      }
+    }
   },
   "fields": {
     "name": "name",
@@ -74,7 +89,11 @@
     "category": "category",
     "expiry": "expiry date",
     "manufacturing": "manufacturing date",
-    "batch": "batch number"
+    "batch": "batch number",
+    "quantity": "quantity and unit",
+    "storageLocation": "storage location",
+    "lowStockThreshold": "low-stock alert",
+    "reminders": "reminders"
   },
   "permissionPrompt": {
     "title": "Get expiry reminders?",

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
@@ -17,10 +17,20 @@ import { showToast } from '@/components/Toast';
 import { AppText } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { addDays, addMonths } from '@/domain/dates';
+import {
+  buildProfiles,
+  findProfileByBarcode,
+  planApply,
+  searchProfiles,
+  valuesFor,
+  type DefaultField,
+  type DefaultsProfile,
+} from '@/domain/smartDefaults';
 import { CATEGORIES, STORAGE_LOCATIONS, UNITS, type Product, type Settings } from '@/domain/types';
 import { validateDraft, type FieldErrors, type ProductDraft } from '@/domain/validation';
 import { useApp } from '@/features/app/AppProvider';
 import { ScanProductModal } from '@/features/scan/ScanProductModal';
+import { SuggestionList } from './SuggestionList';
 import type { ScanResult } from '@/features/scan/scanDetails';
 import {
   canonicalStorage,
@@ -55,6 +65,30 @@ function hasOptionalData(d: ProductDraft, editing: boolean): boolean {
     d.notes ||
     (editing && d.purchaseDate)
   );
+}
+
+/** Which smart-default group a draft key belongs to, so editing it takes the field out of "auto-filled". */
+const DEFAULT_FIELD_OF: Partial<Record<keyof ProductDraft, DefaultField>> = {
+  brand: 'brand',
+  category: 'category',
+  quantity: 'quantity',
+  unit: 'quantity',
+  storageLocation: 'storageLocation',
+  lowStockThreshold: 'lowStockThreshold',
+  remindersEnabled: 'reminders',
+  reminderOffsets: 'reminders',
+};
+
+/** What a field looks like before anything was filled in. */
+function blankValues(field: DefaultField, settings: Settings): Partial<ProductDraft> {
+  switch (field) {
+    case 'quantity':
+      return { quantity: '', unit: '' };
+    case 'reminders':
+      return { remindersEnabled: true, reminderOffsets: settings.defaultReminderOffsets };
+    default:
+      return { [field]: '' };
+  }
 }
 
 function draftFrom(
@@ -131,6 +165,24 @@ export function ProductForm() {
   const insets = useSafeAreaInsets();
   const [startedWithOptional] = useState(() => hasOptionalData(draft, editing));
 
+  // Smart defaults: products tracked before, learned from the batches already in memory (Add only).
+  const profiles = useMemo(
+    () => (editing ? [] : buildProfiles(app.products)),
+    [editing, app.products],
+  );
+  // 'picked' hides the list until the name is edited; 'dismissed' ("new product") hides it for good.
+  const [suggestState, setSuggestState] = useState<'open' | 'picked' | 'dismissed'>(() =>
+    draft.name === '' ? 'open' : 'picked',
+  );
+  /** Fields a suggestion filled that the user has not touched since: replaceable without asking. */
+  const [autoFilled, setAutoFilled] = useState<ReadonlySet<DefaultField>>(new Set());
+  const [autoBarcode, setAutoBarcode] = useState<string | null>(null);
+  const [suggestMessage, setSuggestMessage] = useState<string | null>(null);
+  const suggestions = useMemo(
+    () => (editing || suggestState !== 'open' ? [] : searchProfiles(profiles, draft.name)),
+    [editing, suggestState, profiles, draft.name],
+  );
+
   if (editing && !existing) {
     return (
       <Screen>
@@ -144,10 +196,94 @@ export function ProductForm() {
   const set = <K extends keyof ProductDraft>(key: K, value: ProductDraft[K]) => {
     setDraft((d) => ({ ...d, [key]: value }));
     setSavedMessage(null);
+    if (key === 'name') {
+      const cleared = String(value).trim() === '';
+      // Typing again reopens the list after a pick; clearing the name also lifts "new product".
+      setSuggestState((s) => (s === 'picked' || (s === 'dismissed' && cleared) ? 'open' : s));
+    }
+    const group = DEFAULT_FIELD_OF[key];
+    if (group && autoFilled.has(group)) {
+      setAutoFilled((prev) => new Set([...prev].filter((f) => f !== group)));
+    }
     if (errors[key as keyof FieldErrors]) setErrors((e) => ({ ...e, [key]: undefined }));
   };
 
   const err = (key: keyof FieldErrors) => (errors[key] ? f.msg(errors[key]) : undefined);
+
+  /** Values an earlier suggestion filled and nobody edited count as empty again. */
+  const autoBlanks = (): Partial<ProductDraft> =>
+    [...autoFilled].reduce<Partial<ProductDraft>>(
+      (acc, f) => ({ ...acc, ...blankValues(f, app.settings) }),
+      {},
+    );
+
+  /**
+   * Applies what a previously tracked product taught us. Empty fields are filled; a field the user typed with a
+   * different value is only replaced after they say so. Dates, batch and notes are never touched.
+   */
+  const pickSuggestion = (p: DefaultsProfile) => {
+    const blanks = autoBlanks();
+    const base: ProductDraft = { ...draft, ...blanks, name: p.name };
+    const plan = planApply(base, p, {
+      defaultReminderOffsets: app.settings.defaultReminderOffsets,
+    });
+    const barcodeFree = draft.barcode === '' || draft.barcode === autoBarcode;
+
+    const apply = (fields: DefaultField[]) => {
+      setDraft((d) => {
+        const next: ProductDraft = { ...d, ...blanks, name: p.name };
+        for (const f of fields) Object.assign(next, valuesFor(f, p));
+        if (barcodeFree) {
+          next.barcode = p.barcode ?? '';
+          next.imageUrl = p.imageUrl ?? '';
+        }
+        return next;
+      });
+      setAutoBarcode(barcodeFree ? p.barcode : autoBarcode);
+      setAutoFilled(new Set(fields));
+      setErrors((e) => {
+        const next = { ...e };
+        delete next.name;
+        for (const f of fields)
+          for (const k of Object.keys(valuesFor(f, p))) delete next[k as keyof FieldErrors];
+        return next;
+      });
+      setSavedMessage(null);
+      setSuggestState('picked');
+      setSuggestMessage(
+        fields.length === 0
+          ? null
+          : t('form.suggest.filled', {
+              name: p.label,
+              fields: fields.map((f) => t(`fields.${f}`)).join(', '),
+            }),
+      );
+    };
+
+    if (plan.conflicts.length === 0) {
+      apply(plan.fill);
+      return;
+    }
+    Alert.alert(
+      t('form.suggest.overwrite.title'),
+      t('form.suggest.overwrite.message', {
+        name: p.label,
+        fields: plan.conflicts.map((f) => t(`fields.${f}`)).join(', '),
+      }),
+      [
+        {
+          text: t('form.suggest.overwrite.keep'),
+          style: 'cancel',
+          onPress: () => apply(plan.fill),
+        },
+        {
+          text: t('form.suggest.overwrite.replace'),
+          onPress: () => apply([...plan.fill, ...plan.conflicts]),
+        },
+      ],
+      { cancelable: false },
+    );
+  };
 
   /**
    * Merges a finished scan into the form. The barcode, picture and category are set directly; empty fields are
@@ -162,17 +298,27 @@ export function ProductForm() {
       { key: 'manufacturingDate', label: t('fields.manufacturing') },
       { key: 'batchNumber', label: t('fields.batch') },
     ] as const;
+    // A brand or category that only a suggestion filled was never typed by the user, so a scan may replace it.
+    const eff: ProductDraft = {
+      ...draft,
+      brand: autoFilled.has('brand') ? '' : draft.brand,
+      category: autoFilled.has('category') ? '' : draft.category,
+    };
     const incoming = fields.filter((x) => details[x.key] !== '');
-    const fill = incoming.filter((x) => draft[x.key].trim() === '');
+    const fill = incoming.filter((x) => eff[x.key].trim() === '');
     const conflicts = incoming.filter(
-      (x) => draft[x.key].trim() !== '' && draft[x.key].trim() !== details[x.key],
+      (x) => eff[x.key].trim() !== '' && eff[x.key].trim() !== details[x.key],
     );
-    const fillCategory = !!product && draft.category === '';
+    const fillCategory = !!product && eff.category === '';
+    // A barcode we have seen before also teaches the defaults; only empty fields are filled, never asked about.
+    const known = barcode ? findProfileByBarcode(profiles, barcode) : null;
+    // For a recognised product, whatever an earlier suggestion filled is replaced by this product's own values.
+    const blanks = known ? autoBlanks() : {};
 
     const merge = (replace: typeof conflicts) => {
       const apply = [...fill, ...replace];
-      setDraft((d) => {
-        const next = { ...d };
+      const withScan = (d: ProductDraft): ProductDraft => {
+        const next = { ...d, ...blanks };
         for (const x of apply) next[x.key] = details[x.key];
         if (barcode) {
           next.barcode = barcode;
@@ -181,9 +327,49 @@ export function ProductForm() {
         }
         if (fillCategory && product) next.category = product.category;
         return next;
+      };
+      const learned = known
+        ? planApply(withScan(draft), known, {
+            defaultReminderOffsets: app.settings.defaultReminderOffsets,
+          }).fill
+        : [];
+      setDraft((d) => {
+        const next = withScan(d);
+        if (known) {
+          for (const f of learned) Object.assign(next, valuesFor(f, known));
+          if (next.name.trim() === '') next.name = known.name;
+        }
+        return next;
       });
+      const nameFromKnown = !!known && withScan(draft).name.trim() === '';
+      const recognised = !!known && (learned.length > 0 || nameFromKnown);
+      setAutoFilled((prev) => {
+        const next = new Set<DefaultField>(known ? [] : prev);
+        if (apply.some((x) => x.key === 'brand')) next.delete('brand');
+        if (fillCategory) next.delete('category');
+        for (const f of learned) next.add(f);
+        return next;
+      });
+      if (known) {
+        setSuggestMessage(
+          learned.length === 0
+            ? null
+            : t('form.suggest.filledByBarcode', {
+                name: known.label,
+                fields: learned.map((f) => t(`fields.${f}`)).join(', '),
+              }),
+        );
+      }
+      if (known) setSuggestState((s) => (s === 'dismissed' ? s : 'picked'));
+      else if (apply.some((x) => x.key === 'name'))
+        setSuggestState((s) => (s === 'picked' ? 'open' : s));
       setErrors((e) => {
         const next = { ...e };
+        if (known) {
+          for (const f of learned)
+            for (const k of Object.keys(valuesFor(f, known))) delete next[k as keyof FieldErrors];
+          if (nameFromKnown) delete next.name;
+        }
         for (const x of apply) delete next[x.key];
         if (barcode) delete next.barcode;
         if (fillCategory) delete next.category;
@@ -199,7 +385,9 @@ export function ProductForm() {
       const gotDates = apply.some((x) => x.key === 'expiryDate');
       setScanMessage(
         filled.length === 0
-          ? t(barcode ? 'form.scanFilledNothing' : 'form.scanDetailsNothing')
+          ? recognised
+            ? null
+            : t(barcode ? 'form.scanFilledNothing' : 'form.scanDetailsNothing')
           : t(gotDates ? 'form.scanDetailsFilled' : 'form.scanFilled', {
               fields: filled.join(', '),
             }),
@@ -305,6 +493,11 @@ export function ProductForm() {
     !startedWithOptional &&
     scanMessage !== null;
 
+  const suggestFilledOptional =
+    suggestMessage !== null &&
+    !startedWithOptional &&
+    [...autoFilled].some((f) => f !== 'category');
+
   return (
     <View style={styles.flex}>
       <Screen bottomPadding={96}>
@@ -329,6 +522,24 @@ export function ProductForm() {
           maxLength={100}
           autoFocus={!editing && draft.name === ''}
         />
+        {!editing ? (
+          <SuggestionList
+            suggestions={suggestions}
+            query={draft.name}
+            onPick={pickSuggestion}
+            onNewProduct={() => setSuggestState('dismissed')}
+          />
+        ) : null}
+        {suggestMessage ? (
+          <AppText
+            variant="caption"
+            muted
+            accessibilityLiveRegion="polite"
+            testID="suggest-message"
+          >
+            {suggestMessage}
+          </AppText>
+        ) : null}
 
         {!editing ? (
           <View style={styles.group}>
@@ -440,7 +651,7 @@ export function ProductForm() {
           title={t('form.moreDetails')}
           testID="more-details"
           defaultOpen={startedWithOptional}
-          forceOpen={hiddenError || scanFilledOptional}
+          forceOpen={hiddenError || scanFilledOptional || suggestFilledOptional}
         >
           <TextField
             label={t('form.brand')}
@@ -484,7 +695,7 @@ export function ProductForm() {
               ))}
             </View>
           </View>
-          {draft.quantity.trim() !== '' ? (
+          {draft.quantity.trim() !== '' || draft.lowStockThreshold.trim() !== '' ? (
             <TextField
               label={t('form.lowStock')}
               value={draft.lowStockThreshold}
