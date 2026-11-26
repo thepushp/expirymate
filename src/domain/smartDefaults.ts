@@ -59,6 +59,11 @@ function effectiveName(name: string, brand: string | null): string {
   return `${brand!.trim()} ${name.trim()}`;
 }
 
+/** Identity of "the same product": normalized brand + name. Shared with duplicate detection. */
+export function productKey(name: string, brand: string | null): string {
+  return normalizeText(effectiveName(name, brand));
+}
+
 /** Most frequent value; ties go to the one seen first (the input is ordered newest first). */
 function mode<T>(items: readonly T[], keyOf: (item: T) => string): T | null {
   const counts = new Map<string, { item: T; n: number }>();
@@ -134,7 +139,7 @@ function toProfile(key: string, batches: Product[]): DefaultsProfile {
 export function buildProfiles(products: readonly Product[]): DefaultsProfile[] {
   const groups = new Map<string, Product[]>();
   for (const p of products) {
-    const key = normalizeText(effectiveName(p.name, p.brand));
+    const key = productKey(p.name, p.brand);
     if (key === '') continue;
     const group = groups.get(key);
     if (group) group.push(p);

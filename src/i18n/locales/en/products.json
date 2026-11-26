@@ -66,6 +66,13 @@
       "keep": "Keep mine",
       "replace": "Use scanned"
     },
+    "duplicate": {
+      "title": "Looks like you already added this",
+      "message": "\"{{name}}\", expiring {{date}}, is already in your list.",
+      "cancel": "Cancel",
+      "open": "Open existing",
+      "addAnyway": "Add anyway"
+    },
     "scanProduct": "Scan product",
     "suggest": {
       "newProduct": "Use \"{{name}}\" as a new product",

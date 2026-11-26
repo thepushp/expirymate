@@ -196,3 +196,17 @@ app showed as "blocked" with no way to allow. Now mapped to "not requested yet" 
   (`autoScanFlow`, "stops after repeated camera failures") failed once under load and passed on re-run, 3 of 3 alone.
 - NOT verified on a device or emulator, or with a real screen reader. Known limitation: suggestions match word prefixes
   only (no typo tolerance).
+
+## Duplicate detection on Save (2026-11-26)
+
+- **Audit**: duplicates were only detected by the scanner (same barcode among active products: Cancel / Open existing /
+  Add another batch). Name-only and manually added products had no check; no unique constraints exist in SQLite.
+- **Gap fixed**: Save (and "Save and add another batch") in Add mode now asks before adding a product whose brand + name
+  (case, spacing, accents, punctuation ignored) and expiry date match an **active** product, unless both have different
+  batch numbers or different barcodes. Prompt: Cancel / Open existing / Add anyway. A different expiry date is a new batch
+  and never prompts; different brands and similar names never match. Nothing is merged, deleted or overwritten.
+- **Files**: `src/domain/duplicates.ts` (new), `src/domain/smartDefaults.ts` (exports `productKey`),
+  `src/features/products/ProductForm.tsx`, `src/i18n/locales/{en,hi}/products.json`; tests in
+  `src/domain/__tests__/duplicates.test.ts` and `src/features/products/__tests__/duplicateOnSave.test.tsx`.
+- **Database changes: none.** Scanner prompt unchanged.
+- Automated: `npm run check`: 628 tests in 35 suites. Not verified on a device.

@@ -17,6 +17,7 @@ import { showToast } from '@/components/Toast';
 import { AppText } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { addDays, addMonths } from '@/domain/dates';
+import { findDuplicate } from '@/domain/duplicates';
 import {
   buildProfiles,
   findProfileByBarcode,
@@ -26,7 +27,14 @@ import {
   type DefaultField,
   type DefaultsProfile,
 } from '@/domain/smartDefaults';
-import { CATEGORIES, STORAGE_LOCATIONS, UNITS, type Product, type Settings } from '@/domain/types';
+import {
+  CATEGORIES,
+  STORAGE_LOCATIONS,
+  UNITS,
+  type Product,
+  type ProductInput,
+  type Settings,
+} from '@/domain/types';
 import { validateDraft, type FieldErrors, type ProductDraft } from '@/domain/validation';
 import { useApp } from '@/features/app/AppProvider';
 import { ScanProductModal } from '@/features/scan/ScanProductModal';
@@ -425,27 +433,21 @@ export function ProductForm() {
     ]);
   };
 
-  const submit = async (another: boolean) => {
-    if (submitting.current) return;
-    const result = validateDraft(draft);
-    if (!result.ok) {
-      setErrors(result.errors);
-      return;
-    }
-    submitting.current = true;
+  /** Saves an already validated product; the caller has taken the `submitting` guard. */
+  const save = async (value: ProductInput, another: boolean) => {
     setSaving(true);
     try {
       if (editing && existing) {
-        const r = await app.updateProduct(existing.id, result.value);
+        const r = await app.updateProduct(existing.id, value);
         if (!r.ok) {
           Alert.alert(t('form.saveFailedTitle'), f.msg(r.error));
           return;
         }
         haptics.success();
-        showToast(t('form.toastUpdated', { name: result.value.name }));
+        showToast(t('form.toastUpdated', { name: value.name }));
         router.back();
       } else {
-        await app.addProduct(result.value);
+        await app.addProduct(value);
         haptics.success();
         if (another) {
           setDraft((d) => ({
@@ -458,9 +460,9 @@ export function ProductForm() {
             notes: '',
           }));
           setErrors({});
-          setSavedMessage(t('form.saved', { name: result.value.name }));
+          setSavedMessage(t('form.saved', { name: value.name }));
         } else {
-          showToast(t('form.toastSaved', { name: result.value.name }));
+          showToast(t('form.toastSaved', { name: value.name }));
           router.back();
           promptForPermission();
         }
@@ -472,6 +474,44 @@ export function ProductForm() {
       submitting.current = false;
       setSaving(false);
     }
+  };
+
+  const submit = async (another: boolean) => {
+    if (submitting.current) return;
+    const result = validateDraft(draft);
+    if (!result.ok) {
+      setErrors(result.errors);
+      return;
+    }
+    submitting.current = true;
+    // The same product with the same expiry date is most likely added twice by mistake. Ask; never decide for them.
+    const duplicate = editing ? null : findDuplicate(app.products, result.value);
+    if (duplicate) {
+      const release = () => {
+        submitting.current = false;
+      };
+      Alert.alert(
+        t('form.duplicate.title'),
+        t('form.duplicate.message', {
+          name: duplicate.name,
+          date: f.date(duplicate.expiryDate),
+        }),
+        [
+          { text: t('form.duplicate.cancel'), style: 'cancel', onPress: release },
+          {
+            text: t('form.duplicate.open'),
+            onPress: () => {
+              release();
+              router.push({ pathname: '/product/[id]', params: { id: duplicate.id } });
+            },
+          },
+          { text: t('form.duplicate.addAnyway'), onPress: () => void save(result.value, another) },
+        ],
+        { cancelable: false },
+      );
+      return;
+    }
+    await save(result.value, another);
   };
 
   const hiddenError = !!(
